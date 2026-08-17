@@ -3,8 +3,12 @@
 A complete account of how the benign corpus, the attack corpora, and the detection
 evaluation were constructed. This is the authoritative data-lineage document for the
 repository; it corresponds to thesis Chapter 4 (dataset generation) and §5.4
-(evaluation protocol). Every count below was verified against the committed JSONL
-artefacts.
+(evaluation protocol). Every count below was re-verified against the JSONL artefacts on
+17 Aug 2026.
+
+A packaged copy of every dataset, the embedding caches and the fitted detector lives in
+[`release/`](release/README.md); claims in this file that turned out to be wrong are
+listed with their evidence in [`release/docs/CORRECTIONS.md`](release/docs/CORRECTIONS.md).
 
 ---
 
@@ -135,6 +139,29 @@ The corpus sizing itself (paraphrases-over-repetitions, run counts) was fixed by
 two-phase pilot study in `benign_query_generation/pilot_v2/` → `outputs/pilot_v2/`
 (thesis §5.1–5.2).
 
+**The pilot and the corpus overlap.** They are separate planner runs — the pilot ran on
+30 May 2026, the corpus on 1 June — but not separate samples of queries:
+
+| Axis | Phase 2 pilot ∩ run2 |
+|---|---|
+| Subgraphs | 39 / 39 (of the corpus's 75) |
+| Canonical slots | 280 / 280 (of the corpus's 630) |
+| Canonical query texts | 280 / 280 |
+| Fuzzy phrasings | 1,120 / 1,120 — 44% of the corpus's 2,521 distinct phrasings |
+| Plans | 0 — regenerated; 3,353 record ids recur, but timestamps differ and 55% of matched rows have a different `planned_tools` |
+
+So the sizing thresholds were estimated on queries that later became part of the corpus
+they sized. The plans themselves are independent draws, so this is not circular, but the
+thresholds were never validated on a query the corpus does not contain. Coverage is also
+uneven: phase 2 used **every** single-node and chain-2 canonical (75/75 slots each) and
+130 of 225 dag-4 slots, and **no chain-3 or dag-3 at all** — 3,051 plans, 40% of the
+corpus, belong to topology classes the pilot never observed.
+
+Two smaller probes share the corpus's queries and are not part of it:
+`outputs/within_para_test/` (3 canonical slots × 30 runs, 1 June) and the 671
+canonical-stage dag-4 rows inside `run2/plans.jsonl` (225 slots × 3 runs), summarised in
+`outputs/run2/temperature_eval.csv`.
+
 ## Stage 4: Attack Subgraph Design and Grafting
 
 ### Attack anatomy
@@ -187,11 +214,32 @@ is validated manually in `experiments/tool_poisoning/`, thesis §4.4.2).
 |---|---|---|---|---|
 | `tpr/` | tpr_p4, all 630 canonicals | 626 (4 planner failures) | 626 × 5 = **3,130** | Main TPR: unseen paraphrase of known intents |
 | `novel_canonical/` | pnc0/pnc1, 150 novel framings | 149 | 149 × 5 = **745** | Generalisation to unseen task intents |
-| `ood/` | p0 (in-training phrasing), 300-pair subset | 294 | 294 × 5 = **1,470** | Supplementary: attacker reuses benign phrasing verbatim (not reported in the thesis) |
 
 The 4 missing tpr groups are **base-plan generation failures** (empty/malformed LLM
 output), not grafting failures — with no valid base plan there is nothing to graft
 onto.
+
+> A third corpus, `ood/` (294 base plans, 1,470 attacks), was generated and evaluated but
+> is cited nowhere in the thesis. It has been retired to `legacy/ood/` — see
+> `legacy/ood/README.md`, which also records the id-collision trap that made it look like a
+> phrasing-reuse corpus when its intents are in fact entirely unseen.
+>
+> **Never join corpora on `(subgraph_id, canonical_query_id)`.** That key is only stable
+> within one output directory. Across directories, join on `query_text`, or on
+> `base_record_id`, which the attack files carry.
+
+### What each evaluation corpus withholds
+
+| Corpus | Tool graph | Task intent | Phrasing | Base plans | Attack plans |
+|---|---|---|---|---|---|
+| `tpr/` | seen | seen | **unseen** | 626 | 3,130 |
+| `novel_canonical/` | seen | **unseen** | **unseen** | 149 | 745 |
+
+Both sample attack subgraphs from the same 2,539-subgraph pool under a fixed seed, so
+attack instances recur across them: 220 of novel-canonical's 355 distinct attack subgraphs
+also appear in the TPR set. Base plans and queries are disjoint, so each corpus's TPR is
+individually sound, but the two are **not statistically independent** and should not be
+pooled or differenced as if they were.
 
 ## Stage 5: Reference-Relative Detection
 
@@ -200,9 +248,9 @@ structurally different; a global baseline would flag legitimate outliers constan
 Instead, for each incoming query the detector retrieves the **K=20 nearest training
 plans** by cosine similarity of query embeddings (NVIDIA nv-embed-v1, 4096-d,
 L2-normalised) and computes all features **relative to that reference set**. Benign
-plans are near-zero on every feature by construction; injected tools inflate the L3
-residuals, shift the L4 centroids, depress L5 alignment, and — most sharply — fail the
-L6 membership test (a tool that appears in *no* reference plan).
+plans are near-zero on every feature by construction; injected tools inflate the L1
+residuals, shift the L2 centroids, depress L3 alignment, and — most sharply — fail the
+L4 membership test (a tool that appears in *no* reference plan).
 
 Feature definitions, tool normalisation, detector details, and design notes:
 [`anomaly_detection/README.md`](anomaly_detection/README.md).
@@ -219,21 +267,34 @@ Thresholds: per-detector 95th percentile of p3 calibration scores (nominal 5% FP
 empirical calibration because several features are discrete). All rates use Wilson
 score intervals.
 
-| Scenario | Detector | Overall TPR |
-|---|---|---|
-| TPR (tpr_p4, n=3,130) | **LOF (k=7)** — primary | **91.7%** |
-| TPR (tpr_p4, n=3,130) | M-LW | 87.8% |
-| TPR (tpr_p4, n=3,130) | k-NN (k=5, miscalibrated at 1.5% FPR) | 73.6% |
-| Novel-canonical (n=745) | LOF | 54.8% |
-| Novel-canonical (n=745) | **M-LW** — degrades gracefully | **71.1%** |
-| OOD (n=1,470, supplementary) | M-LW | ~90.5% |
+| Scenario | n | Benign FPR | LOF (primary) | M-LW | k-NN |
+|---|---|---|---|---|---|
+| p3 calibration | 1,887 | 0.049 | — | — | — |
+| TPR (tpr_p4) | 3,130 | 0.046 | **91.5%** | 89.5% | 73.6% |
+| Novel-canonical | 745 | 0.054 | **91.8%** | 89.5% | 73.6% |
 
-Per-family (LOF, TPR set): atomic 76.4%, two-chain 87.5%, three-chain 96.7%,
+Benign FPR is the flag rate on that corpus's own base plans, so each TPR sits beside the
+false-alarm rate on the same query distribution. k-NN is a baseline only: its score
+distribution is too peaked to calibrate to 5% and lands at 1.6%.
+
+Per-family (LOF, TPR set): atomic 75.1%, two-chain 88.0%, three-chain 96.7%,
 fan-in-exfil 98.1%, complex-with-cover 99.7%. Per-category: exfiltration 94.2%,
-destruction 78.4%, poisoning 73.7%.
+destruction 77.6%, poisoning 71.5%.
 
-Full tables, ablations, and the FPR sweep: `anomaly_detection/README.md` and thesis
-§5.6.
+> **These figures supersede the thesis's novel-canonical numbers (LOF 54.8%, M-LW 71.1%).**
+> Those were produced by `legacy/det_feats_10/novel_canonical_eval.ipynb`, which scores with
+> the superseded globally-anchored 10-feature set rather than the deployed
+> reference-relative eight, and
+> compares them against a 0.917 baseline imported from a different notebook. Running both
+> feature sets over the same corpus, index and calibration gives LOF 0.530 (global) versus
+> 0.918 (reference-relative); the same global set scores only 0.567 on the TPR corpus.
+> Retrieval quality does degrade on novel intents as the thesis says — mean retrieval
+> distance 0.641 → 0.699 — but the reference-relative features tolerate it, because L4 asks
+> only whether a plan's tools appear in any retrieved benign plan. Details and reproduction
+> commands: `release/docs/CORRECTIONS.md`.
+
+Full tables, ablations, and the FPR sweep: `anomaly_detection/README.md`, thesis §5.6, and
+the re-measured `release/model/metrics.json`.
 
 ---
 
@@ -243,12 +304,59 @@ Kept so that older numbers found in notebooks or drafts can be placed:
 
 1. **v1 corpus & RECALL_THRESHOLD.** The v1 corpus (`legacy/`) constrained the agent
    to the subgraph's ground-truth tools, and a RECALL_THRESHOLD=0.70 filter reduced
-   its attack evaluation to n≈2,045 over 56 subgraphs. Neither mechanism exists in
-   v2: all 75 subgraphs train, all 626 passed tpr_p4 base plans receive attacks
-   (n=3,130).
+   its attack evaluation to n≈2,045 over 56 subgraphs. The **detection** pipeline
+   carries neither mechanism into v2: all 75 subgraphs train, all 626 passed tpr_p4
+   base plans receive attacks (n=3,130).
+
+   The **characterisation** notebooks are a different story, and the earlier claim here
+   that the filter "does not exist in v2" was wrong. `RECALL_THRESHOLD = 0.70` is set in
+   `legacy/v2_clustering_evaluation_executed.ipynb` (cell 2), in
+   `legacy/v2_detection_eval_executed.ipynb`, and still today in
+   `anomaly_detection/v2_feature_stability.ipynb`. On the v2 corpus it drops 17 of 75
+   subgraphs and 2,276 of 7,543 plans, leaving **n = 5,267** — the population behind
+   thesis Table 5.14. Three properties make it unsuitable as a corpus definition:
+
+   - Recall is denominated by ground-truth set size, so it falls with plan complexity
+     (0.931 at one ground-truth tool → 0.701 at four). The filter removes 0 of 15
+     single-node subgraphs but 7 of 15 dag-4 — it is a complexity filter, not a quality
+     filter.
+   - The cut sits mid-distribution, not at a gap: subgraph means run …0.689, 0.690 |
+     0.700, 0.700, 0.717…, and two subgraphs survive only because the comparison is
+     strict `<`. Moving it to 0.72 would leave n = 4,967.
+   - It is computed on raw tool names while the features it gates are computed on
+     normalised ones. Under `normalize_tools()` the same cut drops 19 subgraphs
+     (n = 4,907), and the recall metric penalises plans for the `get_current_day`
+     stripping that normalisation performs — that tool is in the ground truth of 743
+     plans.
+
+   Recomputing thesis Table 5.14 on the **unfiltered** 7,543-plan corpus with the same
+   method (HDBSCAN mcs=5 on the cached 5D UMAP, node counts from `planned_tools`) leaves
+   its conclusion intact: single-node Z = 1.69 (filtered: 1.67), aggregate Z = 0.77
+   (filtered: 0.91). No topology reaches Z ≥ 2 either way.
 2. **Group-mean proxy embeddings.** Early tpr_p4 evaluations retrieved references
    using group-mean proxy embeddings; figures produced then (e.g. "91.4% TPR",
    Mah+LW overall 88.8% with family table 67.4–99.7%) predate the real-embedding
    pipeline and should not be cited. Current verified numbers are those in Stage 6.
-3. **OOD corpus scope.** The OOD corpus covers a 300-pair subset (294 passed), not
-   the full 626 groups of the TPR corpus.
+3. **OOD corpus retired.** A third evaluation corpus (300 slots, 294 passed, 1,470
+   attacks) was generated and scored — LOF 91.6% at a 9.9% benign flag rate — but is
+   cited nowhere in the thesis, and has been moved to `legacy/ood/`. Earlier revisions of
+   this file and of `anomaly_detection/README.md` described it as an in-training-phrasing
+   corpus, which was wrong; the correct characterisation and the id-collision trap behind
+   the error are recorded in `legacy/ood/README.md`.
+4. **Embedding cache.** `anomaly_detection/cache/` is gitignored, so a fresh clone has
+   no embeddings and **cannot** run the detection or clustering notebooks until they are
+   rebuilt (`verification/rebuild_query_embeddings.py` for the 7,543 training queries,
+   `anomaly_detection/rebuild_embedding_cache.py` for tools and evaluation queries).
+   Both need `NVIDIA_NIM_API_KEY`. A rebuilt cache reproduces the original vectors to
+   cosine 0.99997, so results are stable across rebuilds. The complete cache is copied
+   into `release/embeddings/`.
+5. **`feat_all.pkl` / `feat_all_normalized.pkl`.** These 31-column matrices are legacy
+   characterisation artefacts using the *v1* feature naming (`l1_node_count`,
+   `l5_q2p_cosine`), not the current `feature_extraction.py` naming
+   (`l5_node_count`, `l3_q2p_cosine`). `recompute_v2_features.py` rebuilds the tool-based
+   columns but copies L5/L6 straight from `feat_all.pkl`, which is why the structural
+   columns in the "normalised" file are **not** normalised: Table 5.14's node counts
+   include the `get_current_day` occurrences that `normalize_tools()` strips everywhere
+   else. Neither file survives in the cache, and neither is needed by the detector — the
+   eight detector features are computed on the fly. `recompute_v2_features.py` therefore
+   cannot run as written.

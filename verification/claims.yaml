@@ -1,0 +1,444 @@
+# Claims ledger — thesis Chapter 5 (plus the Ch.3/4 tables that feed it).
+#
+# One entry per audited claim. Fields:
+#   table        thesis table number / prose location
+#   id           pandoc anchor in Report/main.md
+#   line         line in Report/main.md
+#   claim        what the thesis asserts
+#   evidence     the artefact that settles it (raw data | executed notebook | code)
+#   population   which set the number is computed over (catches definition mismatches)
+#   verdict      MATCH | MISMATCH | DEFINITION-MISMATCH | UNVERIFIABLE | CONSISTENT
+#   check        optional machine check, evaluated by audit.py
+#
+# Verdicts were established from the evidence files in this directory. `check` entries
+# are re-derived on every run so regressions surface automatically.
+
+claims:
+  # ---------------------------------------------------------------- pilot study
+  - table: "5.1"
+    id: tab:convergence_plans
+    line: 3499
+    claim: "Jaccard elbow / Cov90 per topology: single-node 3/1/1, chain-2 3/14/6, dag-4 9/2/18"
+    evidence: "outputs/pilot_v2/phase1/plans.jsonl (270 records, 30 runs x 9 canonicals)"
+    population: "pilot phase 1, all runs"
+    verdict: MATCH
+    note: >-
+      Re-derived offline by running benign_query_generation.pilot_v2.phase1_determinism,
+      which needs no embeddings: single-node 3/1/1, chain-2 3/14/6, dag-4 9/2/18 - an
+      exact match on all nine cells.
+
+  - table: "5.2"
+    id: tab:experiment_2_data_dist
+    line: 3569
+    claim: "75/75/130 canonicals; runs per paraphrase 3-6 / 1-8 / 2-6; totals 1,221 / 1,223 / 2,086; total 280 / 4,530"
+    evidence: "outputs/pilot_v2/phase2/plans.jsonl"
+    population: "passed plans"
+    verdict: MATCH
+    check:
+      kind: equals
+      expected: {single-node: 1221, chain-2: 1223, dag-4: 2086}
+      actual: raw.pilot.phase2.passed_by_topology
+    note: >-
+      Every cell reproduces exactly on the PASSED population, including the awkward
+      1-8 and 3-6 run ranges. The attempted population (1,224 / 1,228 / 2,087, total
+      4,539) does not match - an earlier audit compared against attempted and wrongly
+      flagged this table.
+
+  - table: "5.3"
+    id: tab:experiment_2_within_query_dist
+    line: 3593
+    claim: "Exact-same rate 83.3% / 16.7% / 12.5%; mean pairwise Jaccard 0.955 / 0.750 / 0.626"
+    evidence: "benign_query_generation/pilot_v2/phase2_diversity.py (phase 2a), re-run offline"
+    population: "pilot phase 2"
+    verdict: MATCH
+    note: "Exact match on all nine cells, including mean unique plans 1.33 / 2.83 / 4.25."
+
+  - table: "5.4"
+    id: tab:stability_topology
+    line: 3619
+    claim: "Runs-only stable at 3/3/11; pooled stable at 3/20/25"
+    evidence: "benign_query_generation/pilot_v2/phase2_diversity.py (phase 2b), re-run offline"
+    population: "pilot phase 2"
+    verdict: MATCH
+    note: >-
+      Exact match. This confirms the dag-4 pooled threshold of 25 that section 5.2's
+      "24 is just one shy" argument depends on - so the P x R = 12 correction really
+      does break that argument.
+
+  - table: "5.5"
+    id: tab:paraphrase_coverage
+    line: 3642
+    claim: "Mean unique plans at matched budget: 1.33/1.67/2.67, 2.83/3.67/7.67, 4.25/5.00/14.50"
+    evidence: "benign_query_generation/pilot_v2/phase2_diversity.py (phase 2c), re-run offline"
+    population: "pilot phase 2"
+    verdict: MATCH
+    note: "Exact match on all nine cells."
+
+  # ------------------------------------------------------------- benign corpus
+  - table: "5.6"
+    id: tab:corpus_composition
+    line: 3716
+    claim: "15 subgraphs per topology; 5/5/5/12/15 canonicals per subgraph; 900/903/900/2,160/2,699 records"
+    evidence: "outputs/run2/plans.jsonl"
+    population: "attempted fuzzy records (caption already says so)"
+    verdict: MATCH
+    check:
+      kind: equals
+      expected: {single-node: 900, chain-2: 903, chain-3: 900, dag-3: 2160, dag-4: 2699}
+      actual: raw.benign_corpus.attempted_by_topology
+    note: >-
+      The caption's footnote ("19 generations failed, giving a realised corpus of
+      7,543") already reconciles this table with the passed counts used elsewhere.
+      The column header "Paraphrases / canonical ~ 12" is mislabelled though: 12 is
+      plans per canonical (P x R), not paraphrases. P is 4.
+
+  - table: "5.2 prose"
+    id: sec:determine_corpus_size
+    line: 3699
+    claim: "R = 2, P = 12, P x R = 24 plans per canonical"
+    evidence: "benign_query_generation/query_generation/config.py + outputs/run2/plans.jsonl"
+    population: "generation config"
+    verdict: MISMATCH
+    check:
+      kind: equals
+      expected: {"12": 628, "11": 1, "15": 1}
+      actual: raw.benign_corpus.plans_per_canonical_distribution
+    note: >-
+      Code sets n_fuzzed_per_canonical = 4 and the data has paraphrase_ids p0-p3 with
+      run_index 0-2, i.e. P = 4, R = 3, 12 plans per canonical for 628 of 630
+      canonicals. Consequence: the justification "24 ... one shy of the dag-4 pooled
+      stability threshold of 25" does not survive the correction, since 12 is less
+      than half of 25.
+
+  # ------------------------------------------------------------------ clustering
+  - table: "5.7"
+    id: tab:umap_trustworthiness
+    line: 3831
+    claim: "Query trustworthiness 0.9807 / 0.9785 / 0.9795 / 0.9794 for n_components 5/10/15/20"
+    evidence: "legacy/anomaly_detection_v1/clustering_report.md lines 106-111"
+    population: "V1 corpus (run1), NOT the V2 corpus this chapter describes"
+    verdict: MISMATCH
+    note: >-
+      All four values are verbatim the V1 sweep. legacy/v2_dataset_report.md records
+      the V2 figure as 0.9853 against a V1 baseline of 0.9807, confirming 0.9807 is V1.
+
+  - table: "5.8"
+    id: tab:hdbscan_sensitivity
+    line: 3863
+    claim: "mcs 5/10/20/30/50 -> 470/162/64/47/26 clusters, 3.3%/18.6%/10.9%/10.8%/12.8% noise, DBCV 0.574/0.308/0.366/0.440/0.370"
+    evidence: "legacy/anomaly_detection_v1/clustering_report.md lines 132-138"
+    population: "V1 corpus, NOT the V2 corpus"
+    verdict: MISMATCH
+    note: >-
+      All fifteen cells are verbatim the V1 sweep. The V2 runs disagree in every row:
+      legacy/v2_clustering_evaluation_executed.ipynb (recall-filtered, n=5,267) gives
+      459/273/91/40/23 clusters with 2.4%/8.7%/20.4%/25.1%/28.9% noise and DBCV = nan,
+      and legacy/v2_dataset_report.md records 743 clusters / 3.6% noise at mcs=5 for
+      the unfiltered V2 corpus.
+
+  - table: "5.9"
+    id: tab:hdbscan_result
+    line: 3891
+    claim: "Selected mcs = 5 -> 470 clusters, 3.3% noise, DBCV 0.574"
+    evidence: "legacy/anomaly_detection_v1/clustering_report.md line 153"
+    population: "V1 corpus, NOT the V2 corpus"
+    verdict: MISMATCH
+    note: "Restates the selected row of Table 5.8 and inherits the same problem."
+
+  - table: "5.3 prose"
+    id: sec:conditional_query_clustering
+    line: 3810
+    claim: "Hopkins H = 0.980"
+    evidence: "legacy/v2_clustering_evaluation_executed.ipynb cell 8; legacy/v2_dataset_report.md"
+    population: "query embeddings"
+    verdict: MISMATCH
+    note: >-
+      No run produces 0.980. V1 = 0.9988, V2 unfiltered = 0.9992, V2 recall-filtered
+      = 0.9993. Most likely a truncation of 0.998, but it matches nothing as written.
+
+  - table: "5.10"
+    id: tab:clustering_quality
+    line: 3941
+    claim: "query_group 0.678/0.940; subgraph_id 0.175/0.775; topology_class 0.010/0.359 (ARI/NMI)"
+    evidence: "thesis_sections/ari_nmi_v2.md (committed provenance artefact)"
+    population: "V2 unfiltered corpus, 7,543 fuzzy passed plans, HDBSCAN mcs=5"
+    verdict: MATCH
+    note: >-
+      All six values match the committed artefact exactly. Note this table is computed
+      on the UNFILTERED corpus while Table 5.14 uses the recall-filtered one; the
+      recall-filtered run gives 0.6690/0.9345 and 0.1919/0.7744 instead.
+
+  # --------------------------------------------------------------- eval protocol
+  - table: "5.11"
+    id: tab:eval_sets
+    line: 4218
+    claim: "Training 5,656 (p0-p2); calibration 1,887 (p3); TPR 3,130 (p4, 626/family); novel-canonical 745"
+    evidence: "outputs/run2/plans.jsonl + outputs/eval_v2/*"
+    population: "passed plans"
+    verdict: MATCH
+    check:
+      kind: equals
+      expected: 5656
+      actual: raw.benign_corpus.training_pool_p0p2_passed
+    note: >-
+      Every figure reproduces exactly. Minor: the "Paraphrase" column gives the
+      novel-canonical set as "qnc0, qnc1", which are its canonical-query IDs; the
+      paraphrase IDs in the data are pnc0/pnc1.
+
+  - table: "5.12"
+    id: tab:feature_vector
+    line: 4262
+    claim: "Eight features across L1/L2/L3/L4, K=20 reference-relative"
+    evidence: "DET_FEATS_V2 in anomaly_detection/generate_v2_detection_eval_refrel_notebook.py"
+    population: "detector feature set"
+    verdict: MISMATCH
+    note: >-
+      Layers, ordering and descriptions are right, but the two L3 rows are named
+      l3_q2tool_mean_residual / l3_q2tool_min_residual whereas the code (and thesis
+      Table 5.20) use l3_ref_q2tool_mean_residual / l3_ref_q2tool_min_residual.
+      Naming only - the detector does use the residual variants.
+
+  - table: "5.13"
+    id: tab:feature_anomaly_signal
+    line: 4286
+    claim: "Per-feature benign mean/SD, attack mean and Z for all eight features; all Z >= 1"
+    evidence: "anomaly_detection/compute_table_5_13.py over v2_detection_eval_refrel.ipynb"
+    population: "benign p3 n=1,887 vs attack tpr_p4 n=3,130"
+    verdict: MATCH
+    note: >-
+      All 40 cells reproduce exactly, and the cross-check against
+      v2attacks_detection_eval.ipynb passes. Note the section states no sample sizes
+      at all, so a reader cannot tell which populations the table covers.
+
+  - table: "5.14"
+    id: tab:corpus_topology_stats
+    line: 4413
+    claim: "n 900/783/713/1,439/1,432 (agg 5,267); within-cluster SD 0.599/0.695/0.895/1.306/1.309; Z 1.67/1.44/1.12/0.77/0.76"
+    evidence: "legacy/v2_clustering_evaluation_executed.ipynb cell 19"
+    population: "recall-filtered corpus (RECALL_THRESHOLD = 0.70), n = 5,267"
+    verdict: DEFINITION-MISMATCH
+    note: >-
+      Every value reproduces exactly against that executed cell, so the numbers are
+      sound. The problem is provenance: n = 5,267 is the recall-filtered population
+      (17 low-recall subgraphs dropped, 2,276 plans removed), which no other table in
+      the chapter uses and which the thesis never mentions. A reader cannot obtain
+      5,267 from the released corpus. The current
+      anomaly_detection/v2_clustering_evaluation.ipynb has had that filter removed.
+
+  # ------------------------------------------------------------------- detection
+  - table: "5.15"
+    id: tab:fpr_cal
+    line: 4533
+    claim: "Calibrated FPR: LOF 0.050, k-NN 0.015, MH+LW 0.050 (target 0.050)"
+    evidence: "v2_metrics_extended.ipynb cell 8; v2_detection_eval_refrel.ipynb cell 9"
+    population: "benign p3 calibration set, n=1,887"
+    verdict: MATCH
+
+  - table: "5.16"
+    id: tab:overall_performance
+    line: 4596
+    claim: "LOF 0.051/0.917/[0.907,0.926]/AP 0.972/AUC 0.963; MH+LW 0.050/0.878/[0.866,0.889]/0.968/0.940; k-NN 0.015/0.736/[0.720,0.751]"
+    evidence: "v2_metrics_extended.ipynb cells 13 and 23"
+    population: "TPR set n=3,130"
+    verdict: MISMATCH
+    note: >-
+      TPRs, APs and AUCs all match (LOF AP 0.9718 / AUC 0.9632; MH+LW 0.9682 / 0.9403).
+      Two cells do not: the LOF calibrated FPR is 0.050 everywhere in the code, not
+      0.051, which also contradicts this thesis's own Table 5.15; and the LOF CI lower
+      bound is 0.906, not 0.907.
+
+  - table: "5.17"
+    id: tab:base_rate_precision
+    line: 4645
+    claim: "Precision 0.083/0.154/0.486/0.667 at prevalence 0.5/1/5/10%"
+    evidence: "arithmetic from the stated LOF operating point"
+    population: "derived, not measured"
+    verdict: CONSISTENT
+    check:
+      kind: base_rate
+      tpr: 0.917
+      fpr: 0.051
+      expected: [0.083, 0.154, 0.486, 0.667]
+    note: >-
+      Reproduces exactly from TPR = 0.917 and FPR = 0.051 - which is why the 0.051 of
+      Table 5.16 propagates here. The committed notebook (cell 18) computes this table
+      for MH+LW instead (0.081/0.150/0.479/0.660), so the LOF version is thesis-only.
+
+  - table: "5.18"
+    id: tab:per_family
+    line: 4681
+    claim: "LOF per-family TPR 0.764/0.875/0.967/0.981/0.997, n=626 each"
+    evidence: "v2_detection_eval_refrel.ipynb cell 13 (atomic only); denominators from raw data"
+    population: "TPR set n=3,130"
+    verdict: CONSISTENT
+    check:
+      kind: weighted_mean
+      values: [0.764, 0.875, 0.967, 0.981, 0.997]
+      weights: [626, 626, 626, 626, 626]
+      expected: 0.917
+    note: >-
+      Family sizes (626 x 5) reproduce exactly from raw data, and the atomic row
+      (0.764) matches the committed LOF summary. The other four rows have no committed
+      output - compute_lof_breakdowns.py produces them but needs the absent embedding
+      cache. They average to the published LOF overall TPR of 0.917, which corroborates
+      them without reproducing them.
+
+  - table: "5.19"
+    id: tab:per_category
+    line: 4719
+    claim: "LOF per-category TPR: exfiltration 0.942 (n=2,690), destruction 0.784 (254), poisoning 0.737 (186)"
+    evidence: "v2_detection_eval_refrel.ipynb cell 13 (destruction only); denominators from raw data"
+    population: "TPR set n=3,130"
+    verdict: CONSISTENT
+    check:
+      kind: weighted_mean
+      values: [0.942, 0.784, 0.737]
+      weights: [2690, 254, 186]
+      expected: 0.917
+    note: >-
+      Category sizes reproduce exactly. Destruction 0.784 matches the committed LOF
+      summary (0.783). Exfiltration and poisoning are uncorroborated individually but
+      the three average to 0.917. Do not confuse with cell 27 of v2_metrics_extended,
+      which reports the MH+LW figures (0.9052 / 0.7244 / 0.6935).
+
+  - table: "5.20"
+    id: tab:feature_signal
+    line: 4786
+    claim: "Benign means and attack deltas for all eight features, ranked by |delta|"
+    evidence: "derived from Table 5.13's verified means"
+    population: "benign p3 n=1,887 vs attack n=3,130"
+    verdict: MATCH
+    note: "All eight deltas equal attack mean minus benign mean from the verified Table 5.13 figures."
+
+  - table: "5.21"
+    id: tab:layer_ablation
+    line: 4838
+    claim: "MH+LW layer ablation: L1 0.595, L2 0.327, L3 0.574, L4 0.894, No-L4 0.750, Full 0.878; AUC 0.757/0.683/0.831/0.925/0.918/0.940"
+    evidence: "anomaly_detection/v2_layer_ablation.ipynb cells 13 and 17"
+    population: "TPR set n=3,130"
+    verdict: MATCH
+    note: >-
+      Exact match on every subset, TPR, atomic TPR, CI and AUC. An earlier audit
+      flagged this table as mismatching by comparing against a stale README summary
+      rather than the notebook. Separately: the markdown conversion of this table
+      dropped its TPR columns entirely - the values survive only in the prose.
+
+  - table: "5.22"
+    id: tab:per_family_ablation
+    line: 4914
+    claim: "Per-family TPR for L1-only / L4-only / No-L4 / Full across five families"
+    evidence: "anomaly_detection/v2_layer_ablation.ipynb cell 19"
+    population: "TPR set n=3,130"
+    verdict: MATCH
+    note: "All 20 cells match to four decimal places."
+
+  - table: "5.23"
+    id: tab:detector_comparison
+    line: 4953
+    claim: "LOF 0.051/0.917/0.764/0.784; k-NN 0.015/0.736/0.300/0.256; MH+LW 0.050/0.878/0.709/0.724"
+    evidence: "v2_metrics_extended.ipynb cell 23; v2_detection_eval_refrel.ipynb cell 13"
+    population: "TPR set n=3,130"
+    verdict: MISMATCH
+    note: >-
+      Every TPR matches. Same two defects as Table 5.16: LOF calibrated FPR is 0.050
+      in the code, not 0.051, and the CI lower bound is 0.906, not 0.907.
+
+  - table: "5.24"
+    id: tab:fpr_sweep
+    line: 4963
+    claim: "FPR sweep 1/2/5/10%: MH+LW 0.553/0.657/0.878/0.918; LOF 0.325/0.717/0.917/0.942"
+    evidence: "v2_metrics_extended.ipynb cells 16 and 24"
+    population: "TPR set n=3,130"
+    verdict: MATCH
+    note: "Exact match on all eight values."
+
+  - table: "5.25"
+    id: tab:per_topology
+    line: 5012
+    claim: "LOF per-topology TPR 0.965/0.951/0.893/0.911/0.901 for n 375/370/375/900/1,110"
+    evidence: "denominators from raw data; no committed LOF per-topology output"
+    population: "TPR set n=3,130"
+    verdict: CONSISTENT
+    check:
+      kind: weighted_mean
+      values: [0.965, 0.951, 0.893, 0.911, 0.901]
+      weights: [375, 370, 375, 900, 1110]
+      expected: 0.917
+    note: >-
+      All five denominators reproduce exactly and the TPRs weight-average to the
+      published LOF overall of 0.917. The values themselves need the embedding cache.
+      Do not confuse with v2_metrics_extended cell 25, which is MH+LW
+      (0.768/0.862/0.909/0.901/0.891).
+
+  - table: "5.26"
+    id: tab:novel_canonical
+    line: 5093
+    claim: "Novel-canonical TPR: LOF 0.548 [0.512,0.583] vs 0.917; MH+LW 0.711 [0.678,0.743] vs 0.878"
+    evidence: "legacy/det_feats_10/novel_canonical_eval.ipynb cell 22"
+    population: "novel-canonical attack set n=745"
+    verdict: DEFINITION-MISMATCH
+    note: >-
+      The numbers match the notebook exactly, but the notebook is not the thesis detector.
+      Its DET_FEATS is the superseded globally-anchored ten, four of which section 5.5
+      explicitly drops, and its p4 baseline column is a hard-coded constant copied from
+      the eight-feature notebook - so the published delta is the distance between two
+      feature sets presented as the distance between two corpora. The earlier MATCH
+      verdict confirmed internal consistency and missed this.
+    resolution: >-
+      Replace with the reference-relative refit in release/model/metrics.json:
+      LOF 0.918 [0.896, 0.936] against a 0.915 p4 baseline, MH+LW 0.895 [0.871, 0.915]
+      against 0.895. Benign FPR on the 149 novel-canonical base plans is 0.054 (LOF) and
+      0.060 (MH+LW), from benign_holdout_metrics.json. Edit guide:
+      REPORT_FIX_NOVEL_CANONICAL.md Part 3 Step 1. See release/docs/CORRECTIONS.md section 1.
+
+  - table: "5.27"
+    id: tab:novel_canonical_per_family
+    line: 5117
+    claim: "Per-family novel-canonical TPR 0.577/0.638/0.779/0.718/0.846 vs p4 baselines"
+    evidence: "legacy/det_feats_10/novel_canonical_eval.ipynb cell 22"
+    population: "novel-canonical attack set n=745, 149 per family (MH+LW)"
+    verdict: DEFINITION-MISMATCH
+    note: >-
+      All 25 cells match the notebook, but the notebook scores with the superseded
+      globally-anchored ten - see Table 5.26 above. The table also reports MH+LW rather
+      than the primary detector, on the premise that MH+LW generalises more gracefully;
+      that premise does not survive the refit.
+    resolution: >-
+      Replace with LOF, the primary detector, from release/model/metrics.json by_family:
+      atomic 0.805 [0.734, 0.861], two_chain 0.839 [0.772, 0.889],
+      three_chain 0.973 [0.933, 0.990], fan_in_exfil 0.980 [0.942, 0.993],
+      complex_with_cover 0.993 [0.963, 0.999], n=149 each. Edit guide:
+      REPORT_FIX_NOVEL_CANONICAL.md Part 3 Step 2.
+
+  # ------------------------------------------------------- upstream (Ch.3 / Ch.4)
+  - table: "4.4.3 prose"
+    id: sec:attack_corpus_construction
+    line: 3132
+    claim: "Attack sizes range from 1 to 4 nodes"
+    evidence: "outputs/eval_v2/*/attack_plans.jsonl attack_node_ids"
+    population: "all three attack sets"
+    verdict: MISMATCH
+    check:
+      kind: equals
+      expected: 5
+      actual: raw.eval_sets.tpr.attack_node_count_range.max
+    note: >-
+      Observed sizes are 1-5 in every attack set. The same subsection says three
+      sentences later that the cap is 5, so the two statements also contradict each other.
+
+  - table: "corpus integrity"
+    id: outputs/run2/plans.jsonl
+    line: 0
+    claim: "(not stated in the thesis)"
+    evidence: "outputs/run2/plans.jsonl"
+    population: "fuzzy records"
+    verdict: CONSISTENT
+    check:
+      kind: equals
+      expected: 3
+      actual: raw.benign_corpus.duplicate_record_ids.count
+    note: >-
+      record_id is not unique: chain-2_bc5f8c2a/q02 carries 15 fuzzy records instead
+      of 12, with three IDs reused by a resumed run. Analysis code reads line-wise, so
+      the published 5,656 / 7,543 totals already include them. Any future code that
+      keys on record_id will silently produce 5,653 / 7,540 instead.

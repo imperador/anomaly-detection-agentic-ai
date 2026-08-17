@@ -1,0 +1,104 @@
+[
+  {
+    "check": "P (paraphrases per canonical)",
+    "thesis": "12 (thesis 5.2: 'fuzzy phrasing for a canonical P is set at 12')",
+    "code": 4,
+    "verdict": "FAIL",
+    "note": "Data confirms the code: paraphrase_ids are p0-p3, i.e. P=4."
+  },
+  {
+    "check": "R (planner runs per paraphrase)",
+    "thesis": "2 (thesis 5.2: 'The repetitions R are set to 2')",
+    "code": 3,
+    "verdict": "FAIL",
+    "note": "run_index observed in outputs/run2/plans.jsonl."
+  },
+  {
+    "check": "P x R (plans per canonical)",
+    "thesis": "24 (thesis 5.2: 'P x R yields 24 plans for each canonical query C')",
+    "code": "12 (for 628 of 630 canonicals)",
+    "verdict": "FAIL",
+    "note": "Drives the 'one shy of the dag-4 pooled stability threshold of 25' argument."
+  },
+  {
+    "check": "DET_FEATS_V2 feature names",
+    "thesis": [
+      "l1_sensitive_residual",
+      "l1_act_residual",
+      "l2_ref_centroid_dist",
+      "l2_ref_desc_centroid_dist",
+      "l3_q2tool_mean_residual",
+      "l3_q2tool_min_residual",
+      "l4_min_tool_recall_k",
+      "l4_zero_tool_count"
+    ],
+    "code": [
+      "l1_sensitive_residual",
+      "l1_act_residual",
+      "l2_ref_centroid_dist",
+      "l2_ref_desc_centroid_dist",
+      "l3_ref_q2tool_mean_residual",
+      "l3_ref_q2tool_min_residual",
+      "l4_min_tool_recall_k",
+      "l4_zero_tool_count"
+    ],
+    "verdict": "FAIL",
+    "note": "Table 5.12/5.13 drop the 'ref_' infix on the two L3 features; Table 5.20 keeps it."
+  },
+  {
+    "check": "L3 variant used by the detector",
+    "thesis": "residual (reference-relative)",
+    "code": "extract_l3_ref",
+    "verdict": "PASS",
+    "note": "Absolute extract_l3() also exists but is not in DET_FEATS_V2."
+  },
+  {
+    "check": "K (reference neighbourhood)",
+    "thesis": "20",
+    "code": "20",
+    "verdict": "PASS",
+    "note": "from anomaly_detection/compute_lof_breakdowns.py"
+  },
+  {
+    "check": "EMBED_DIM",
+    "thesis": "4096",
+    "code": "4096",
+    "verdict": "PASS",
+    "note": "from anomaly_detection/compute_lof_breakdowns.py"
+  },
+  {
+    "check": "LOF k",
+    "thesis": "7",
+    "code": "max(3, min(7, |ref|-1)) -> 7 at K=20",
+    "verdict": "PASS",
+    "note": "k is clamped to the reference-set size; with K=20 the cap of 7 always binds."
+  },
+  {
+    "check": "Embedding model",
+    "thesis": "nvidia/nv-embed-v1",
+    "code": "nvidia/nv-embed-v1",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "check": "Attack subgraph size range",
+    "thesis": "1 to 4 nodes (thesis 4.4.3, first sentence)",
+    "code": "1-5",
+    "verdict": "FAIL",
+    "note": "The same subsection later says the cap is 5; the data agrees with 5."
+  },
+  {
+    "check": "Tool names in report tables",
+    "thesis": "12 tool-like names, all should exist",
+    "code": "8 do not exist: ['get_day_cal_events', 'get_unread_email', 'list_files_in_drive', 'search_cal_events', 'search_contact_by_email', 'search_contact_by_name', 'search_file_by_name', 'search_files_by_content']",
+    "verdict": "FAIL",
+    "note": "Checked against available_tools in outputs/run2/plans.jsonl (24 tools)."
+  },
+  {
+    "check": "DET_FEATS_10 quarantined",
+    "thesis": "no live analysis code references the superseded ten",
+    "code": "clean",
+    "verdict": "PASS",
+    "note": "Retired to legacy/det_feats_10/; compare_feature_sets_novel.py is the sole exception."
+  }
+]

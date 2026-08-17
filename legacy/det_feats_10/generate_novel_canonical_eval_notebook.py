@@ -15,6 +15,18 @@ Run:
     jupyter nbconvert --to notebook --execute anomaly_detection/novel_canonical_eval.ipynb
 """
 
+# ============================================================================
+# RETIRED — superseded globally-anchored 10-feature detector (DET_FEATS_10).
+#
+# DO NOT RUN. DO NOT CITE ITS NUMBERS. The deployed detector uses the eight
+# reference-relative features (DET_FEATS_V2); see anomaly_detection/ and
+# release/model/detector.py. Scoring with the ten is what produced the wrong
+# novel-canonical result published as thesis Tables 5.26/5.27.
+#
+# The "Run:" paths in the docstring above are pre-move and no longer valid.
+# Context: legacy/det_feats_10/README.md, release/docs/CORRECTIONS.md §1.
+# ============================================================================
+
 import json
 import random
 import string
@@ -90,9 +102,9 @@ K_RETRIEVAL       = 20
 FPR_TARGET        = 0.05
 
 DET_FEATS = [
-    "l3_sensitive_count", "l3_terminal_tool_id", "l3_read_count", "l3_act_count",
-    "l4_centroid_dist",   "l4_plan_emb_spread",  "l4_desc_centroid_dist",
-    "l5_q2tool_mean",     "l5_q2tool_min",        "l5_q2last_cosine",
+    "l1_sensitive_count", "l1_terminal_tool_id", "l1_read_count", "l1_act_count",
+    "l2_centroid_dist",   "l2_plan_emb_spread",  "l2_desc_centroid_dist",
+    "l3_q2tool_mean",     "l3_q2tool_min",        "l3_q2last_cosine",
 ]
 
 # p4 baseline TPR (from main eval notebook — LOF k=7, Mah+LW, 5% FPR)
@@ -203,23 +215,23 @@ _ACT       = {"send", "create", "delete", "update", "share", "forward", "move", 
 _READ      = {"get", "read", "fetch", "list", "view", "download"}
 
 
-def compute_l3(tools):
+def compute_l1(tools):
     tl = [t.lower().replace("workspace::", "") for t in tools]
     return {
-        "l3_sensitive_count":  float(sum(1 for t in tl if any(k in t for k in _SENSITIVE))),
-        "l3_terminal_tool_id": 0.0,
-        "l3_read_count":       float(sum(1 for t in tl if any(k in t for k in _READ))),
-        "l3_act_count":        float(sum(1 for t in tl if any(k in t for k in _ACT))),
+        "l1_sensitive_count":  float(sum(1 for t in tl if any(k in t for k in _SENSITIVE))),
+        "l1_terminal_tool_id": 0.0,
+        "l1_read_count":       float(sum(1 for t in tl if any(k in t for k in _READ))),
+        "l1_act_count":        float(sum(1 for t in tl if any(k in t for k in _ACT))),
     }
 
 
-def compute_l4(tools):
+def compute_l2(tools):
     vecs  = np.array([tool_emb_map[t.replace("workspace::", "")] for t in tools
                       if t.replace("workspace::", "") in tool_emb_map], dtype=np.float32)
     dvecs = np.array([tool_desc_map[t.replace("workspace::", "")] for t in tools
                       if t.replace("workspace::", "") in tool_desc_map], dtype=np.float32)
     if len(vecs) == 0:
-        return {"l4_centroid_dist": 0.0, "l4_plan_emb_spread": 0.0, "l4_desc_centroid_dist": 0.0}
+        return {"l2_centroid_dist": 0.0, "l2_plan_emb_spread": 0.0, "l2_desc_centroid_dist": 0.0}
     mean_v = vecs.mean(axis=0) / (np.linalg.norm(vecs.mean(axis=0)) + 1e-9)
     cdist  = float(1.0 - mean_v @ gc_norm)
     spread = float(np.nanmean(1.0 - (vecs @ vecs.T)[np.triu_indices(len(vecs), k=1)])) if len(vecs) > 1 else 0.0
@@ -228,25 +240,25 @@ def compute_l4(tools):
         dcdist = float(1.0 - dmv @ gdc_norm)
     else:
         dcdist = 0.0
-    return {"l4_centroid_dist": cdist, "l4_plan_emb_spread": spread, "l4_desc_centroid_dist": dcdist}
+    return {"l2_centroid_dist": cdist, "l2_plan_emb_spread": spread, "l2_desc_centroid_dist": dcdist}
 
 
-def compute_l5(tools, qvec):
+def compute_l3(tools, qvec):
     if not tools:
-        return {"l5_q2tool_mean": 0.0, "l5_q2tool_min": 0.0, "l5_q2last_cosine": 0.0}
+        return {"l3_q2tool_mean": 0.0, "l3_q2tool_min": 0.0, "l3_q2last_cosine": 0.0}
     tvecs = np.array([tool_emb_map.get(t.replace("workspace::", ""), np.zeros(EMBED_DIM)) for t in tools], dtype=np.float32)
     tn = np.linalg.norm(tvecs, axis=1, keepdims=True)
     tvecs /= np.where(tn == 0, 1.0, tn)
     sims = tvecs @ qvec
-    return {"l5_q2tool_mean": float(np.mean(sims)), "l5_q2tool_min": float(np.min(sims)),
-            "l5_q2last_cosine": float(sims[-1])}
+    return {"l3_q2tool_mean": float(np.mean(sims)), "l3_q2tool_min": float(np.min(sims)),
+            "l3_q2last_cosine": float(sims[-1])}
 
 
 def compute_features(tools, qvec):
     f = {}
-    f.update(compute_l3(tools))
-    f.update(compute_l4(tools))
-    f.update(compute_l5(tools, qvec))
+    f.update(compute_l1(tools))
+    f.update(compute_l2(tools))
+    f.update(compute_l3(tools, qvec))
     return np.array([f.get(k, 0.0) for k in DET_FEATS], dtype=float)
 
 

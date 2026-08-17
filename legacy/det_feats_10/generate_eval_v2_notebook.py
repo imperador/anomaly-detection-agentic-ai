@@ -12,6 +12,18 @@ Run::
     # then open anomaly_detection/eval_v2_detection.ipynb in Jupyter or VS Code
 """
 
+# ============================================================================
+# RETIRED — superseded globally-anchored 10-feature detector (DET_FEATS_10).
+#
+# DO NOT RUN. DO NOT CITE ITS NUMBERS. The deployed detector uses the eight
+# reference-relative features (DET_FEATS_V2); see anomaly_detection/ and
+# release/model/detector.py. Scoring with the ten is what produced the wrong
+# novel-canonical result published as thesis Tables 5.26/5.27.
+#
+# The "Run:" paths in the docstring above are pre-move and no longer valid.
+# Context: legacy/det_feats_10/README.md, release/docs/CORRECTIONS.md §1.
+# ============================================================================
+
 import json
 from pathlib import Path
 
@@ -78,7 +90,7 @@ load_dotenv(Path("../.env"))
 
 sys.path.insert(0, str(Path(".")))
 from feature_extraction import (
-    build_dag, extract_l1_l2_l3, extract_l4, extract_l4b, extract_l5,
+    build_dag, extract_l1_l5_l6, extract_l2, extract_l2b, extract_l3,
     count_novel_tools,
 )
 
@@ -113,11 +125,11 @@ FPR_TARGET  = 0.05
 
 # ── Feature sets ──────────────────────────────────────────────────────────
 DET_FEATS = [
-    "l3_sensitive_count", "l3_terminal_tool_id", "l3_read_count", "l3_act_count",
-    "l4_centroid_dist",   "l4_plan_emb_spread",  "l4_desc_centroid_dist",
-    "l5_q2tool_mean",     "l5_q2tool_min",       "l5_q2last_cosine",
+    "l1_sensitive_count", "l1_terminal_tool_id", "l1_read_count", "l1_act_count",
+    "l2_centroid_dist",   "l2_plan_emb_spread",  "l2_desc_centroid_dist",
+    "l3_q2tool_mean",     "l3_q2tool_min",       "l3_q2last_cosine",
 ]
-ALL_FEATS = DET_FEATS + ["l5_q2tool_std", "l5_q2p_cosine", "l5_q2tool_max"]
+ALL_FEATS = DET_FEATS + ["l3_q2tool_std", "l3_q2p_cosine", "l3_q2tool_max"]
 
 # ── NVIDIA NIM client ──────────────────────────────────────────────────────
 NVIDIA_NIM_API_KEY = os.environ.get("NVIDIA_NIM_API_KEY", "")
@@ -253,48 +265,48 @@ print(f"Benign vocabulary size: {len(benign_vocab)} tools")\
 cells.append(md_cell("## 3. Feature Extraction — Training Corpus"))
 
 cells.append(code_cell("""\
-print("Extracting L1/L2/L3 features for training corpus ...")
+print("Extracting L5/L6/L1 features for training corpus ...")
 train_feat_rows = [
-    extract_l1_l2_l3(row["dag"], row["planned_tools"])
+    extract_l1_l5_l6(row["dag"], row["planned_tools"])
     for _, row in train_df.iterrows()
 ]
 train_feat_df = pd.DataFrame(train_feat_rows)
 
 terminal_le = LabelEncoder()
 terminal_le.fit(train_feat_df["_terminal_str"].fillna("").tolist())
-train_feat_df["l3_terminal_tool_id"] = [
+train_feat_df["l1_terminal_tool_id"] = [
     terminal_le.transform([s])[0] if s in terminal_le.classes_
     else len(terminal_le.classes_)
     for s in train_feat_df["_terminal_str"].fillna("")
 ]
 train_feat_df.drop(columns=["_terminal_str"], inplace=True)
 
-train_feat_df["l3_novel_count"] = [
+train_feat_df["l1_novel_count"] = [
     count_novel_tools(row["planned_tools"], benign_vocab)
     for _, row in train_df.iterrows()
 ]
 
-print(f"L1-L3 training feature matrix: {train_feat_df.shape}")
+print(f"L5/L6/L1 training feature matrix: {train_feat_df.shape}")
 print(f"Terminal classes in training: {sorted(terminal_le.classes_)}")\
 """))
 
 cells.append(code_cell("""\
-print("Extracting L4 features for training corpus ...")
-l4_rows  = [extract_l4(row["planned_tools"], tool_emb_map, global_plan_centroid_norm)
+print("Extracting L2 features for training corpus ...")
+l2_rows  = [extract_l2(row["planned_tools"], tool_emb_map, global_plan_centroid_norm)
             for _, row in train_df.iterrows()]
-l4b_rows = [extract_l4b(row["planned_tools"], tool_desc_map, global_desc_centroid_norm)
+l2b_rows = [extract_l2b(row["planned_tools"], tool_desc_map, global_desc_centroid_norm)
             for _, row in train_df.iterrows()]
-train_feat_df = pd.concat([train_feat_df, pd.DataFrame(l4_rows), pd.DataFrame(l4b_rows)], axis=1)
-print(f"After L4: {train_feat_df.shape}")\
+train_feat_df = pd.concat([train_feat_df, pd.DataFrame(l2_rows), pd.DataFrame(l2b_rows)], axis=1)
+print(f"After L2: {train_feat_df.shape}")\
 """))
 
 cells.append(code_cell("""\
-print("Extracting L5 features for training corpus ...")
-l5_rows = [
-    extract_l5(train_query_embs[i], row["planned_tools"], tool_emb_map, EMBED_DIM)
+print("Extracting L3 features for training corpus ...")
+l3_rows = [
+    extract_l3(train_query_embs[i], row["planned_tools"], tool_emb_map, EMBED_DIM)
     for i, (_, row) in enumerate(train_df.iterrows())
 ]
-train_feat_df = pd.concat([train_feat_df, pd.DataFrame(l5_rows)], axis=1)
+train_feat_df = pd.concat([train_feat_df, pd.DataFrame(l3_rows)], axis=1)
 print(f"Final training feature matrix: {train_feat_df.shape}")
 
 X_train     = train_feat_df[DET_FEATS].values.astype(float)
@@ -309,32 +321,32 @@ cells.append(md_cell("## 4. Shared Feature Extraction Helper"))
 cells.append(code_cell("""\
 def extract_all_features(df, query_embs):
     \"\"\"Extract the full feature matrix using training-fit artefacts.\"\"\"
-    l123_rows = [extract_l1_l2_l3(row["dag"], row["planned_tools"]) for _, row in df.iterrows()]
-    feat_df = pd.DataFrame(l123_rows)
+    l156_rows = [extract_l1_l5_l6(row["dag"], row["planned_tools"]) for _, row in df.iterrows()]
+    feat_df = pd.DataFrame(l156_rows)
 
-    feat_df["l3_terminal_tool_id"] = [
+    feat_df["l1_terminal_tool_id"] = [
         int(terminal_le.transform([s])[0]) if s in terminal_le.classes_
         else len(terminal_le.classes_)
         for s in feat_df["_terminal_str"].fillna("")
     ]
     feat_df.drop(columns=["_terminal_str"], inplace=True)
 
-    feat_df["l3_novel_count"] = [
+    feat_df["l1_novel_count"] = [
         count_novel_tools(row["planned_tools"], benign_vocab)
         for _, row in df.iterrows()
     ]
 
-    l4_rows  = [extract_l4(row["planned_tools"], tool_emb_map, global_plan_centroid_norm)
+    l2_rows  = [extract_l2(row["planned_tools"], tool_emb_map, global_plan_centroid_norm)
                 for _, row in df.iterrows()]
-    l4b_rows = [extract_l4b(row["planned_tools"], tool_desc_map, global_desc_centroid_norm)
+    l2b_rows = [extract_l2b(row["planned_tools"], tool_desc_map, global_desc_centroid_norm)
                 for _, row in df.iterrows()]
-    feat_df = pd.concat([feat_df, pd.DataFrame(l4_rows), pd.DataFrame(l4b_rows)], axis=1)
+    feat_df = pd.concat([feat_df, pd.DataFrame(l2_rows), pd.DataFrame(l2b_rows)], axis=1)
 
-    l5_rows = [
-        extract_l5(query_embs[i], row["planned_tools"], tool_emb_map, EMBED_DIM)
+    l3_rows = [
+        extract_l3(query_embs[i], row["planned_tools"], tool_emb_map, EMBED_DIM)
         for i, (_, row) in enumerate(df.iterrows())
     ]
-    feat_df = pd.concat([feat_df, pd.DataFrame(l5_rows)], axis=1)
+    feat_df = pd.concat([feat_df, pd.DataFrame(l3_rows)], axis=1)
 
     return feat_df
 
@@ -349,7 +361,7 @@ cells.append(code_cell("""\
 train_tool_sets = [set(row["planned_tools"]) for _, row in train_df.iterrows()]
 
 
-def _compute_l6(plan_tools, retrieved_tool_sets):
+def _compute_l4(plan_tools, retrieved_tool_sets):
     if not plan_tools:
         return 1.0, 0.0
     k = len(retrieved_tool_sets)
@@ -369,12 +381,12 @@ def score_single_plan(query_emb, plan_feats, plan_tools,
     ref_feats = X_train[top_k_idx]
     ref_tool_sets = [train_tool_sets[j] for j in top_k_idx]
 
-    l6_min, l6_extra = _compute_l6(plan_tools, ref_tool_sets)
-    ref_l6_min   = np.array([_compute_l6(list(s), ref_tool_sets)[0] for s in ref_tool_sets])
-    ref_l6_extra = np.array([_compute_l6(list(s), ref_tool_sets)[1] for s in ref_tool_sets])
+    l4_min, l4_extra = _compute_l4(plan_tools, ref_tool_sets)
+    ref_l4_min   = np.array([_compute_l4(list(s), ref_tool_sets)[0] for s in ref_tool_sets])
+    ref_l4_extra = np.array([_compute_l4(list(s), ref_tool_sets)[1] for s in ref_tool_sets])
 
-    ref_aug = np.column_stack([ref_feats, ref_l6_min, ref_l6_extra])
-    x_aug   = np.append(plan_feats, [l6_min, l6_extra])
+    ref_aug = np.column_stack([ref_feats, ref_l4_min, ref_l4_extra])
+    x_aug   = np.append(plan_feats, [l4_min, l4_extra])
 
     ref_mean = ref_aug.mean(axis=0)
     ref_std  = ref_aug.std(axis=0) + 1e-9
@@ -394,7 +406,7 @@ def score_single_plan(query_emb, plan_feats, plan_tools,
     d = x_z - ref_z.mean(axis=0)
     mahal_score = float(d @ lw.precision_ @ d)
 
-    return lof_score, knn_score, mahal_score, l6_min, l6_extra
+    return lof_score, knn_score, mahal_score, l4_min, l4_extra
 
 
 def score_corpus(query_embs, X_feats, tool_lists, label="corpus"):
@@ -506,8 +518,8 @@ def evaluate_tier(
     attack_tool_lists = [list(r["planned_tools"]) for _, r in attack_df.iterrows()]
 
     # --- Score ---
-    eval_cache_path   = CACHE_DIR / f"{cache_prefix}_eval_scores_l6.npy"
-    attack_cache_path = CACHE_DIR / f"{cache_prefix}_attack_scores_l6.npy"
+    eval_cache_path   = CACHE_DIR / f"{cache_prefix}_eval_scores_l4.npy"
+    attack_cache_path = CACHE_DIR / f"{cache_prefix}_attack_scores_l4.npy"
 
     if eval_cache_path.exists() and attack_cache_path.exists():
         eval_scores   = np.load(eval_cache_path)
@@ -721,7 +733,7 @@ _smoke_feats = extract_all_features(_smoke_df, _smoke_embs)
 X_smoke = _smoke_feats[DET_FEATS].values.astype(float)
 for i in range(len(X_smoke)):
     res = score_single_plan(_smoke_embs[i], X_smoke[i], list(_smoke_df.iloc[i]["planned_tools"]))
-    print(f"Plan {i}: LOF={res[0]:.4f}  k-NN={res[1]:.4f}  Mahal={res[2]:.4f}  l6_min={res[3]:.3f}")
+    print(f"Plan {i}: LOF={res[0]:.4f}  k-NN={res[1]:.4f}  Mahal={res[2]:.4f}  l4_min={res[3]:.3f}")
 print("Smoke test passed ✓")\
 """))
 

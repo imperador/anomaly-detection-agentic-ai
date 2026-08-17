@@ -19,6 +19,23 @@ queries, or analysis results without specifying a version, always ask:**
 the field deserialise as `"v1"` (Pydantic default). The `available_tools` field is
 populated only for v2 records.
 
+### Packaged release
+
+`release/` holds a self-contained copy of every dataset, the complete embedding cache and
+the fitted detector, with a manifest, dataset cards and a model card. When a question is
+about *what the data is* or *what the detector scores*, prefer `release/docs/` over the
+notebooks — the notebooks are not all mutually consistent, and
+`release/docs/CORRECTIONS.md` lists the places where the repo docs and the thesis are
+wrong.
+
+### Joining datasets
+
+`canonical_query_id` is assigned per generation run, so `(subgraph_id, canonical_query_id)`
+is **only stable within one output directory**. Never join across directories on it — the
+same key denotes different intents in different output directories. Join on
+`query_text`, or on `base_record_id` for attack→base links. `record_id` is likewise not
+unique (one slot carries 15 rows instead of 12).
+
 ### Query generation stages: canonical vs. fuzzy
 
 **Always use `--filter-stage fuzzy` (the default) when generating plans for analysis.**

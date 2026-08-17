@@ -12,11 +12,11 @@ from sklearn.neighbors import LocalOutlierFactor, NearestNeighbors
 sys.path.insert(0, str(Path(__file__).parent))
 from feature_extraction import (
     normalize_tools,
-    extract_l3_residuals,
-    extract_l4_ref,
-    extract_l4b_ref,
-    extract_l5_ref,
-    extract_l6_tool_recall,
+    extract_l1_residuals,
+    extract_l2_ref,
+    extract_l2b_ref,
+    extract_l3_ref,
+    extract_l4_tool_recall,
     HALLUCINATED_TOOL_MAP,
 )
 warnings.filterwarnings("ignore")
@@ -83,16 +83,16 @@ knn_index = NearestNeighbors(n_neighbors=K, metric="euclidean", algorithm="brute
 
 def compute_feat(tools_norm, query_emb, ref_idx):
     rtl = [df_train.iloc[j]["planned_tools_norm"] for j in ref_idx]
-    l3r  = extract_l3_residuals(tools_norm, rtl)
-    l4r  = extract_l4_ref(tools_norm, tool_emb_map, rtl, EMBED_DIM)
-    l4br = extract_l4b_ref(tools_norm, tool_desc_map, rtl, EMBED_DIM)
-    l5r  = extract_l5_ref(query_emb, tools_norm, tool_emb_map, rtl, EMBED_DIM)
-    l6r  = extract_l6_tool_recall(tools_norm, rtl)
+    l1r  = extract_l1_residuals(tools_norm, rtl)
+    l2r  = extract_l2_ref(tools_norm, tool_emb_map, rtl, EMBED_DIM)
+    l2br = extract_l2b_ref(tools_norm, tool_desc_map, rtl, EMBED_DIM)
+    l3r  = extract_l3_ref(query_emb, tools_norm, tool_emb_map, rtl, EMBED_DIM)
+    l4r  = extract_l4_tool_recall(tools_norm, rtl)
     return np.array([
-        l3r["l3_sensitive_residual"], l3r["l3_act_residual"],
-        l4r["l4_ref_centroid_dist"],  l4br["l4_ref_desc_centroid_dist"],
-        l5r["l5_ref_q2tool_mean_residual"], l5r["l5_ref_q2tool_min_residual"],
-        l6r["l6_min_tool_recall_k"],  l6r["l6_zero_tool_count"],
+        l1r["l1_sensitive_residual"], l1r["l1_act_residual"],
+        l2r["l2_ref_centroid_dist"],  l2br["l2_ref_desc_centroid_dist"],
+        l3r["l3_ref_q2tool_mean_residual"], l3r["l3_ref_q2tool_min_residual"],
+        l4r["l4_min_tool_recall_k"],  l4r["l4_zero_tool_count"],
     ], dtype=float)
 
 

@@ -7,6 +7,24 @@ These results are **not valid for FPR analysis**: the v1 planner was forced to u
 correct subgraph tools, so benign plans have near-zero tool-selection variance.  The v1
 pipeline is preserved here as a historical baseline and methodological reference.
 
+> **Layer numbering — this directory uses the OLD scheme.** Everything under `legacy/`
+> predates the feature-layer renumbering and is deliberately left unconverted, because the
+> committed `*_executed.ipynb` outputs are records of runs that were performed under the old
+> names. Read every `L<n>` / `l<n>_` here through this table:
+>
+> | Old (here) | New (current code & thesis) | Content |
+> |---|---|---|
+> | L1 | **L5** | Structural graph scalars *(excluded from the final detector)* |
+> | L2 | **L6** | Graph-kernel descriptors *(excluded)* |
+> | L3 | **L1** | Tool identity |
+> | L4 | **L2** | Semantic embedding |
+> | L5 | **L3** | Query–plan alignment |
+> | L6 | **L4** | Retrieval-conditioned membership |
+>
+> **These scripts no longer run against the current `anomaly_detection/feature_extraction.py`**:
+> they import `extract_l1_l2_l3` and read column names such as `l3_sensitive_residual`, all of
+> which were renamed. To re-execute anything here, check out the module as of commit `fbb1793`.
+
 ---
 
 ## Best V1 Result

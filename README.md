@@ -17,9 +17,9 @@ instructions hidden in MCP tool metadata) corrupt that plan *before execution be
 This work inserts a gatekeeper between planning and acting: each plan is scored against
 the benign plans previously observed for *semantically similar user queries* (K=20
 nearest by query embedding), using eight reference-relative features. On unseen
-paraphrase attacks the primary LOF detector recovers **91.7% of attacks at a calibrated
-5% FPR**, and retains 71.1% TPR (Mahalanobis+Ledoit-Wolf) on entirely novel query types
-without retraining.
+paraphrase attacks the primary LOF detector recovers **91.5% of attacks at a calibrated
+4.9% FPR**, and holds 91.8% on entirely novel task intents without retraining, at the
+cost of a benign flag rate that rises from 4.6% to 5.4%.
 
 ---
 
@@ -34,9 +34,10 @@ without retraining.
 | §4.4.2 Manual TPA validation (3 hand-crafted attacks) | `experiments/tool_poisoning/` |
 | §5.1–5.2 Pilot study & corpus sizing | `benign_query_generation/pilot_v2/`, results in `outputs/pilot_v2/` |
 | §5.3 Conditional query clustering (Hopkins, UMAP, HDBSCAN, ARI/NMI) | `anomaly_detection/v2_corpus_validation.ipynb`, `v2_cluster_structure.ipynb`, `v2_clustering_evaluation.ipynb` |
-| §5.5 Feature analysis & L1/L2 exclusion | `anomaly_detection/v2_feature_distribution.ipynb`, `v2_feature_stability.ipynb`, `v2_metrics_extended.ipynb` |
-| §5.6 Detection results, ablations, novel-canonical generalisation | `anomaly_detection/v2_detection_eval_refrel.ipynb`, `v2attacks_detection_eval.ipynb`, `v2_layer_ablation.ipynb`, `novel_canonical_eval.ipynb` |
+| §5.5 Feature analysis & L5/L6 exclusion | `anomaly_detection/v2_feature_stability.ipynb`, `v2_metrics_extended.ipynb`, `compute_table_5_13.py` |
+| §5.6 Detection results, ablations, novel-canonical generalisation | `anomaly_detection/v2_detection_eval_refrel.ipynb`, `v2attacks_detection_eval.ipynb`, `v2_layer_ablation.ipynb`, `build_final_detector.py` |
 | Generated corpora (benign, attack, eval) | `outputs/run2/`, `outputs/eval_v2/`, `attack_graph_generation/outputs/` |
+| Packaged datasets + fitted detector + model card | `release/` — self-contained, checksummed, re-measured |
 | Superseded v1 material (constrained-agent runs) | `legacy/` — kept for provenance, **not** used in any thesis result |
 
 Detailed documentation:
@@ -87,7 +88,6 @@ Corpus splits (all verified against `outputs/run2/plans.jsonl`):
 | Calibration | p3 | 1,887 | Threshold calibration (95th percentile → 5% FPR) |
 | TPR evaluation | tpr_p4 | 3,130 attacks | Unseen-paraphrase attack detection (626 per family) |
 | Novel-canonical | pnc0, pnc1 | 745 attacks | Generalisation to unseen task intents (149 per family) |
-| OOD (supplementary) | p0 | 1,470 attacks | Attacker reuses in-training phrasing (not reported in the thesis) |
 
 ---
 
@@ -97,20 +97,23 @@ Primary detector: **LOF (k=7)** over the 8-feature reference-relative vector, K=
 retrieval, threshold at nominal 5% FPR. Full tables and confidence intervals in thesis
 §5.6 and `anomaly_detection/README.md`.
 
-| Detector | Calibrated FPR | Overall TPR (n=3,130) | AUC-ROC |
-|---|---|---|---|
-| **LOF (k=7)** | 0.051 | **0.917** | 0.963 |
-| Mahalanobis + Ledoit-Wolf (M-LW) | 0.050 | 0.878 | 0.940 |
-| k-NN (k=5) | 0.015 (miscalibrated) | 0.736 | — |
+| Detector | Calibrated FPR | Overall TPR (n=3,130) |
+|---|---|---|
+| **LOF (k=7)** | 0.049 | **0.915** [0.905, 0.924] |
+| Mahalanobis + Ledoit-Wolf (M-LW) | 0.050 | 0.895 [0.884, 0.905] |
+| k-NN (k=5) | 0.016 (miscalibrated) | 0.736 [0.720, 0.751] |
 
-Per attack family (LOF): atomic 76.4% · two-chain 87.5% · three-chain 96.7% ·
+Per attack family (LOF): atomic 75.1% · two-chain 88.0% · three-chain 96.7% ·
 fan-in-exfil 98.1% · complex-with-cover 99.7%. Detectability *increases* with attack
 footprint — the inverse of content-level filtering, and the thesis's central finding.
 
-Generalisation to novel task intents (n=745, thresholds unchanged): LOF drops to 54.8%
-while M-LW retains 71.1% — retrieval quality is load-bearing, and the parametric
-detector degrades more gracefully. At a strict 1% FPR budget M-LW also leads
-(55.3% vs 32.5%).
+Generalisation to novel task intents (n=745, thresholds unchanged): LOF holds at **91.8%**
+while the benign flag rate rises from 4.6% to 5.4%. Retrieval quality does degrade — mean
+retrieval distance 0.641 → 0.699 — but the reference-relative features tolerate it. The
+thesis reports a collapse to 54.8% here; that figure comes from the superseded
+globally-anchored feature set, not from this detector — which is why that feature set is
+now retired to [`legacy/det_feats_10/`](legacy/det_feats_10/). Evidence:
+[`release/docs/CORRECTIONS.md`](release/docs/CORRECTIONS.md).
 
 ---
 
@@ -127,10 +130,23 @@ uv sync --dev --all-extras --no-lock
 API keys: plan generation and query generation call models through OpenRouter
 (`OPENROUTER_API_KEY`); the inherited MCP-Bench synthesis modules also support Azure
 OpenAI (`AZURE_OPENAI_API_KEY`/`AZURE_OPENAI_ENDPOINT`). Embeddings use
-`nvidia/nv-embed-v1` served via vLLM (`util_scripts/run_vllm.sh`).
+`nvidia/nv-embed-v1`, called through the NVIDIA NIM hosted endpoint
+(`NVIDIA_NIM_API_KEY`); `util_scripts/run_vllm.sh` serves the same model locally if you
+prefer a GPU to an API key.
 
-All generated corpora are committed, so **every analysis notebook can be run without
-any API key** — keys are only needed to regenerate corpora from scratch.
+The generated corpora are committed, but **`anomaly_detection/cache/` is gitignored**, so
+a fresh clone has no embeddings and cannot run the detection or clustering notebooks until
+they are rebuilt:
+
+```bash
+python verification/rebuild_query_embeddings.py      # 7,543 corpus queries
+python anomaly_detection/rebuild_embedding_cache.py  # tools + evaluation queries
+```
+
+Both need `NVIDIA_NIM_API_KEY`; together they are ~2,700 short texts, well inside the free
+tier, and reproduce the original vectors to cosine 0.99997. Alternatively, take the
+complete cache from [`release/embeddings/`](release/README.md), which is shipped with this
+repository.
 
 ---
 
@@ -159,17 +175,20 @@ python -m benign_query_generation.query_generation.generate_tpr_queries        #
 python -m benign_query_generation.query_generation.generate_novel_canonical_queries
 python scripts/generate_eval_v2_attacks.py --seed 42        # graft attacks onto base plans
 
-# 4. Reproduce detection results (committed data, no API calls)
-python anomaly_detection/recompute_v2_features.py           # feature cache
+# 4. Reproduce detection results (needs the embedding cache; no LLM calls)
+python anomaly_detection/build_final_detector.py            # fit, calibrate, score every corpus
+python anomaly_detection/eval_benign_holdouts.py            # benign FPR per corpus
 python anomaly_detection/generate_v2_detection_eval_refrel_notebook.py
 python anomaly_detection/fix_notebook_strings.py
 jupyter nbconvert --to notebook --execute \
     anomaly_detection/v2_detection_eval_refrel.ipynb --output-dir anomaly_detection
 jupyter nbconvert --to notebook --execute \
     anomaly_detection/v2_layer_ablation.ipynb --output-dir anomaly_detection
-jupyter nbconvert --to notebook --execute \
-    anomaly_detection/novel_canonical_eval.ipynb --output-dir anomaly_detection
 ```
+
+Novel-canonical generalisation is measured by `anomaly_detection/build_final_detector.py`
+(above), not by a notebook: the old `novel_canonical_eval.ipynb` scored with the superseded
+ten and is retired to [`legacy/det_feats_10/`](legacy/det_feats_10/).
 
 The pilot study (thesis §5.1) is reproduced with
 `python -m benign_query_generation.pilot_v2.run_pilot`; its report and figures are in
@@ -207,7 +226,9 @@ thesis; the other suites and their MCP wrappers are functional but unevaluated.
 - `util_scripts/dag_analysis.py` is a legacy v1-era analysis tool for benchmark `runs/`
   directories that are no longer produced by this fork; see `docs/dag_analysis.md`.
 - Known thesis-vs-code discrepancies are catalogued in
-  [`INCONSISTENCIES.md`](INCONSISTENCIES.md).
+  [`INCONSISTENCIES_v2.md`](INCONSISTENCIES_v2.md), which supersedes `INCONSISTENCIES.md`.
+  Discrepancies found while packaging the release — including two that change reported
+  results — are in [`release/docs/CORRECTIONS.md`](release/docs/CORRECTIONS.md).
 
 ---
 

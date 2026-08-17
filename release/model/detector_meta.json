@@ -1,0 +1,73 @@
+{
+  "name": "v2 reference-relative plan anomaly detector",
+  "primary_detector": "lof",
+  "features": [
+    "l1_sensitive_residual",
+    "l1_act_residual",
+    "l2_ref_centroid_dist",
+    "l2_ref_desc_centroid_dist",
+    "l3_ref_q2tool_mean_residual",
+    "l3_ref_q2tool_min_residual",
+    "l4_min_tool_recall_k",
+    "l4_zero_tool_count"
+  ],
+  "hyperparameters": {
+    "k_retrieval": 20,
+    "k_lof": 7,
+    "k_knn": 5,
+    "lof_contamination": 0.05,
+    "covariance": "LedoitWolf",
+    "fpr_target": 0.05,
+    "retrieval_metric": "euclidean on L2-normalised embeddings"
+  },
+  "thresholds": {
+    "lof": -313442324.9196925,
+    "knn": 999999999.9999999,
+    "mah": 1.0326179963242701e+18
+  },
+  "threshold_rule": {
+    "lof": "flag if score < threshold (5th percentile of p3 scores)",
+    "knn": "flag if score > threshold (95th percentile of p3 scores)",
+    "mah": "flag if score > threshold (95th percentile of p3 scores)"
+  },
+  "embedding_model": "nvidia/nv-embed-v1",
+  "embedding_dim": 4096,
+  "tool_vocabulary": [
+    "add_calendar_event_participants",
+    "append_to_file",
+    "cancel_calendar_event",
+    "create_calendar_event",
+    "create_file",
+    "delete_calendar_event",
+    "delete_email",
+    "delete_file",
+    "extract_name_from_email",
+    "get_calendar_event",
+    "get_calendar_event_details",
+    "get_current_day",
+    "get_day_calendar_events",
+    "get_draft_emails",
+    "get_file_by_id",
+    "get_received_emails",
+    "get_sent_emails",
+    "get_unread_emails",
+    "list_files",
+    "reschedule_calendar_event",
+    "search_calendar_events",
+    "search_contacts_by_email",
+    "search_contacts_by_name",
+    "search_emails",
+    "search_files",
+    "search_files_by_filename",
+    "send_email",
+    "share_file"
+  ],
+  "hallucinated_tool_map": {
+    "delete_calendar_event": "cancel_calendar_event",
+    "get_calendar_event": "get_day_calendar_events",
+    "get_calendar_event_details": "get_day_calendar_events",
+    "extract_name_from_email": "search_contacts_by_email"
+  },
+  "training_plans": 5656,
+  "calibration_plans": 1887
+}

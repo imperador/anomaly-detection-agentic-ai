@@ -55,7 +55,9 @@ Incoming query
 | Attack set | Overall TPR | Atomic TPR | Destruction TPR |
 |---|---|---|---|
 | V2 TPR attacks (tpr_p4, unseen paraphrase) | **91.4%** | 73.3% | 72.0% |
-| V2 OOD attacks (p0, in-training paraphrase) | **91.9%** | 76.4% | 81.1% |
+
+⚠ Predates the real-embedding pipeline; see `PIPELINE.md` Stage 6 for current numbers. The
+OOD row that used to follow is removed — that corpus is retired to `legacy/ood/`.
 
 See [`README.md`](README.md) for the full pipeline diagram and
 [`v2_detection_results.md`](v2_detection_results.md) for per-family and per-category tables.

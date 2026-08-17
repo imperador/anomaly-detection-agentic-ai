@@ -1,5 +1,15 @@
 anomaly_detection/cache/
 
+# Embedding matrices. Regenerable, and query_embeddings.npy is 118 MB — over
+# GitHub's 100 MB per-file limit, so committing it makes the repo unpushable.
+# Rebuild with verification/rebuild_query_embeddings.py (corpus queries) and
+# anomaly_detection/rebuild_embedding_cache.py (tools + evaluation queries);
+# both need NVIDIA_NIM_API_KEY. The fitted detector itself
+# (release/model/detector_bundle.npz, 76 KB) is small and stays tracked.
+release/embeddings/*.npy
+legacy/ood/cache/*.npy
+legacy/ood/release_bundle/embeddings/*.npy
+
 # python generated files
 __pycache__/
 *.py[oc]

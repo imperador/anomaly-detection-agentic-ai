@@ -1,4 +1,4 @@
-# Attack Graph Generation
+1# Attack Graph Generation
 
 Generates the **attack subgraph corpus**: tool-poisoning attacks modelled as
 adversarial subgraphs to be grafted onto benign agent plans, rather than as optimised
@@ -65,7 +65,8 @@ it at a uniformly random node (seeded, reproducible):
 
 ```bash
 python scripts/generate_eval_v2_attacks.py --seed 42
-# → outputs/eval_v2/{tpr,novel_canonical,ood}/attack_plans.jsonl
+# → outputs/eval_v2/{tpr,novel_canonical}/attack_plans.jsonl
+# (an ood/ tier was also generated; it is retired to legacy/ood/)
 ```
 
 See [`../PIPELINE.md`](../PIPELINE.md) Stage 4 for how the grafted corpora

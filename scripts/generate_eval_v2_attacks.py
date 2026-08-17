@@ -1,15 +1,15 @@
 """Generate attack-grafted plans for the v2 evaluation corpus.
 
-Reads a benign eval plans JSONL (e.g. outputs/eval_v2/ood/plans.jsonl or
-outputs/eval_v2/tpr/plans.jsonl), grafts one attack subgraph per family onto
-each passed plan, and writes results to an output JSONL.
+Reads a benign eval plans JSONL (e.g. outputs/eval_v2/tpr/plans.jsonl or
+outputs/eval_v2/novel_canonical/plans.jsonl), grafts one attack subgraph per
+family onto each passed plan, and writes results to an output JSONL.
 
 Usage::
 
-    # OOD tier
+    # Novel-canonical tier (unseen task intents)
     python scripts/generate_eval_v2_attacks.py \\
-        --base-plans  outputs/eval_v2/ood/plans.jsonl \\
-        --output-file outputs/eval_v2/ood/attack_plans.jsonl
+        --base-plans  outputs/eval_v2/novel_canonical/plans.jsonl \\
+        --output-file outputs/eval_v2/novel_canonical/attack_plans.jsonl
 
     # Within-distribution tier
     python scripts/generate_eval_v2_attacks.py \\
@@ -152,7 +152,7 @@ def main() -> None:
         "--base-plans",
         type=Path,
         required=True,
-        help="Input JSONL of benign eval plans (e.g. outputs/eval_v2/ood/plans.jsonl).",
+        help="Input JSONL of benign eval plans (e.g. outputs/eval_v2/tpr/plans.jsonl).",
     )
     parser.add_argument(
         "--output-file",
