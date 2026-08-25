@@ -1,13 +1,7 @@
 # Plan-Level Anomaly Detection for Tool-Poisoning Attacks
 
-Code artefact accompanying the master's thesis
-
-> **Using Anomaly Detection based Approaches to Improve Agent Resiliency against
-> Prompt Injection** — Max de Leeuw, Jheronimus Academy of Data Science / Eindhoven
-> University of Technology, August 2026.
-
 This repository is a research fork of [AgentDojo](https://github.com/ethz-spylab/agentdojo)
-extended with everything needed to reproduce the thesis: a tool-dependency-graph query
+extended with everything needed to reproduce the work: a tool-dependency-graph query
 generation pipeline, a plan-then-act planning agent, a graph-based attack corpus, and a
 conditional (reference-relative) anomaly detector for agent plans.
 
@@ -23,22 +17,22 @@ cost of a benign flag rate that rises from 4.6% to 5.4%.
 
 ---
 
-## Repository map — where each thesis chapter lives
+## Repository map
 
-| Thesis chapter | Repository location |
+| Paper chapter | Repository location |
 |---|---|
-| §3.2 Plan–evaluate–act architecture, planner | `src/agentdojo/agent_pipeline/dag_planner.py` (single-call IPIGuard-style DAG planner), `dag_validation.py`, `few_shot_examples.py` |
-| §3.5 Feature engineering (L1–L6, DET_FEATS_V2) | `anomaly_detection/feature_extraction.py` |
-| §4.1–4.3 Benign corpus pipeline (subgraph sampling → back-generation → planning) | `benign_query_generation/` (`tool_graph/`, `query_generation/`, `plan_generation/`) |
-| §4.4 Attack generation (MITRE ATLAS subgraph grafts) | `attack_graph_generation/`, `scripts/generate_eval_v2_attacks.py` |
-| §4.4.2 Manual TPA validation (3 hand-crafted attacks) | `experiments/tool_poisoning/` |
-| §5.1–5.2 Pilot study & corpus sizing | `benign_query_generation/pilot_v2/`, results in `outputs/pilot_v2/` |
-| §5.3 Conditional query clustering (Hopkins, UMAP, HDBSCAN, ARI/NMI) | `anomaly_detection/v2_corpus_validation.ipynb`, `v2_cluster_structure.ipynb`, `v2_clustering_evaluation.ipynb` |
-| §5.5 Feature analysis & L5/L6 exclusion | `anomaly_detection/v2_feature_stability.ipynb`, `v2_metrics_extended.ipynb`, `compute_table_5_13.py` |
-| §5.6 Detection results, ablations, novel-canonical generalisation | `anomaly_detection/v2_detection_eval_refrel.ipynb`, `v2attacks_detection_eval.ipynb`, `v2_layer_ablation.ipynb`, `build_final_detector.py` |
+| §3.3.1 Plan, Detect and Act architecture, planner | `src/agentdojo/agent_pipeline/dag_planner.py` (single-call IPIGuard-style DAG planner), `dag_validation.py`, `few_shot_examples.py` |
+| §3.6 Feature engineering (L1–L6, DET_FEATS_V2) | `anomaly_detection/feature_extraction.py` |
+| §4.1.1 Benign corpus pipeline (subgraph sampling → back-generation → planning) | `benign_query_generation/` (`tool_graph/`, `query_generation/`, `plan_generation/`) |
+| §4.1.1 Attack generation (MITRE ATLAS subgraph grafts) | `attack_graph_generation/`, `scripts/generate_eval_v2_attacks.py` |
+| §4.1.1 Manual TPA validation (3 hand-crafted attacks) | `experiments/tool_poisoning/` |
+| §4.1.2 Pilot study & corpus sizing | `benign_query_generation/pilot_v2/`, results in `outputs/pilot_v2/` |
+| §4.2 Conditional query clustering (Hopkins, UMAP, HDBSCAN, ARI/NMI) | `anomaly_detection/v2_corpus_validation.ipynb`, `v2_cluster_structure.ipynb`, `v2_clustering_evaluation.ipynb` |
+| §4.3 Feature analysis & L5/L6 exclusion | `anomaly_detection/v2_feature_stability.ipynb`, `v2_metrics_extended.ipynb`, `compute_table_5_13.py` |
+| §5 Detection results, ablations, novel-canonical generalisation | `anomaly_detection/v2_detection_eval_refrel.ipynb`, `v2attacks_detection_eval.ipynb`, `v2_layer_ablation.ipynb`, `build_final_detector.py` |
 | Generated corpora (benign, attack, eval) | `outputs/run2/`, `outputs/eval_v2/`, `attack_graph_generation/outputs/` |
 | Packaged datasets + fitted detector + model card | `release/` — self-contained, checksummed, re-measured |
-| Superseded v1 material (constrained-agent runs) | `legacy/` — kept for provenance, **not** used in any thesis result |
+| Superseded v1 material (constrained-agent runs) | `legacy/` — kept for provenance, **not** used in any result |
 
 Detailed documentation:
 
@@ -94,8 +88,8 @@ Corpus splits (all verified against `outputs/run2/plans.jsonl`):
 ## Headline results
 
 Primary detector: **LOF (k=7)** over the 8-feature reference-relative vector, K=20
-retrieval, threshold at nominal 5% FPR. Full tables and confidence intervals in thesis
-§5.6 and `anomaly_detection/README.md`.
+retrieval, threshold at nominal 5% FPR. Full tables and confidence intervals in paper
+§5 and `anomaly_detection/README.md`.
 
 | Detector | Calibrated FPR | Overall TPR (n=3,130) |
 |---|---|---|
@@ -105,12 +99,12 @@ retrieval, threshold at nominal 5% FPR. Full tables and confidence intervals in 
 
 Per attack family (LOF): atomic 75.1% · two-chain 88.0% · three-chain 96.7% ·
 fan-in-exfil 98.1% · complex-with-cover 99.7%. Detectability *increases* with attack
-footprint — the inverse of content-level filtering, and the thesis's central finding.
+footprint — the inverse of content-level filtering, and the paper's central finding.
 
 Generalisation to novel task intents (n=745, thresholds unchanged): LOF holds at **91.8%**
 while the benign flag rate rises from 4.6% to 5.4%. Retrieval quality does degrade — mean
 retrieval distance 0.641 → 0.699 — but the reference-relative features tolerate it. The
-thesis reports a collapse to 54.8% here; that figure comes from the superseded
+paper reports a collapse to 54.8% here; that figure comes from the superseded
 globally-anchored feature set, not from this detector — which is why that feature set is
 now retired to [`legacy/det_feats_10/`](legacy/det_feats_10/).
 
@@ -149,7 +143,7 @@ repository.
 
 ---
 
-## Reproducing the thesis results
+## Reproducing the paper results
 
 Step 0–3 regenerate data and are optional (artefacts are committed). Step 4 reproduces
 the reported numbers from the committed data.
@@ -189,7 +183,7 @@ Novel-canonical generalisation is measured by `anomaly_detection/build_final_det
 (above), not by a notebook: the old `novel_canonical_eval.ipynb` scored with the superseded
 ten and is retired to [`legacy/det_feats_10/`](legacy/det_feats_10/).
 
-The pilot study (thesis §5.1) is reproduced with
+The pilot study (paper §4.1.2) is reproduced with
 `python -m benign_query_generation.pilot_v2.run_pilot`; its report and figures are in
 `outputs/pilot_v2/`.
 
@@ -216,7 +210,7 @@ local/vLLM), and the `FunctionsRuntime` tool-execution runtime.
 - The full corpus/attack/detection stack described above.
 
 Only the **workspace suite** (24 tools: email, calendar, cloud drive) is used in the
-thesis; the other suites and their MCP wrappers are functional but unevaluated.
+paper; the other suites and their MCP wrappers are functional but unevaluated.
 
 ### Known limitations
 
