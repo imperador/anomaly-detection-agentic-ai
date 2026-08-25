@@ -1,11 +1,11 @@
 {
-  "generated": "2026-08-17T11:00:10+00:00",
+  "generated": "2026-08-25T19:31:59+00:00",
   "release": "v2 plan-anomaly detection \u2014 datasets and final detector",
   "files": [
     {
       "path": "README.md",
-      "bytes": 5257,
-      "sha256": "dca4fe779b3e62539a6ef6cf636f202f3ac4973e7b878e4619ad706d66a34c6a"
+      "bytes": 5899,
+      "sha256": "ebc8a3340af5d2530aff658728478195579ed5e281270d62b97d091e0272aca6"
     },
     {
       "path": "datasets/attacks/attack_subgraphs.json",
@@ -317,19 +317,14 @@
       ]
     },
     {
-      "path": "docs/CORRECTIONS.md",
-      "bytes": 8854,
-      "sha256": "457cab5dbb64eac3cbebbf1b1c68ad9a2dae479d8d031198b85021c2dcd5d8d5"
-    },
-    {
       "path": "docs/DATASETS.md",
       "bytes": 7647,
       "sha256": "50a5ceade58164af93e4f1a5cb3473fe9683c1a411e45d14a92352cf7a0d8185"
     },
     {
       "path": "docs/MODEL_CARD.md",
-      "bytes": 7807,
-      "sha256": "4cc3e9afe3fcb6735221f15d344e9185776d1c6968138d1c43297d4cc8f6865b"
+      "bytes": 7767,
+      "sha256": "fb143defeef326a293ff4068839aad958e5bdaa83a3987e6dca9901cb6d8a617"
     },
     {
       "path": "embeddings/nc_query_embeddings.npy",
@@ -463,9 +458,9 @@
     },
     {
       "path": "verify_release.py",
-      "bytes": 8435,
-      "sha256": "b77649741a877bada29a4835c7c6754e85b6f7736b9e1ae9fc12f9ecd5da67f2"
+      "bytes": 8441,
+      "sha256": "043498989a3d5beedfae50f8b56ecbe136546bf69869090f480cf5f6201acf8e"
     }
   ],
-  "total_bytes": 219137600
+  "total_bytes": 219129354
 }

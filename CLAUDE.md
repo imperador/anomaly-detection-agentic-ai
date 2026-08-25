@@ -24,9 +24,7 @@ populated only for v2 records.
 `release/` holds a self-contained copy of every dataset, the complete embedding cache and
 the fitted detector, with a manifest, dataset cards and a model card. When a question is
 about *what the data is* or *what the detector scores*, prefer `release/docs/` over the
-notebooks — the notebooks are not all mutually consistent, and
-`release/docs/CORRECTIONS.md` lists the places where the repo docs and the thesis are
-wrong.
+notebooks — the notebooks are not all mutually consistent.
 
 ### Joining datasets
 
