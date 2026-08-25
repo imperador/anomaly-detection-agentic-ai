@@ -280,11 +280,10 @@ notebook.
 
 ### Cache (`cache/v2/`)
 
-`cache/` is **gitignored** — a fresh clone has none of this and no notebook here will run
-until it is rebuilt. `python anomaly_detection/rebuild_embedding_cache.py` rebuilds
-everything except the 7,543 corpus-query embeddings (needs `NVIDIA_NIM_API_KEY`); those are
-not rebuildable from this repository. A complete copy of the cache, including the
-corpus-query embeddings, ships in `../release/embeddings/`.
+`cache/` is **gitignored** — a fresh clone has none of this and no notebook here will
+run until it is rebuilt. Rebuild with `python verification/rebuild_query_embeddings.py`
+(corpus queries) and `python anomaly_detection/rebuild_embedding_cache.py` (everything
+else); both need `NVIDIA_NIM_API_KEY`. A complete copy ships in `../release/embeddings/`.
 
 | File | Shape | Description |
 |---|---|---|
@@ -304,8 +303,8 @@ characterisation matrices under v1 column naming; nothing the detector does need
 ## Reproducing
 
 ```bash
-# 0. Cache (once, needs NVIDIA_NIM_API_KEY; does not cover corpus-query embeddings —
-#    take those from ../release/embeddings/ instead)
+# 0. Cache (once, needs NVIDIA_NIM_API_KEY)
+python verification/rebuild_query_embeddings.py
 python anomaly_detection/rebuild_embedding_cache.py
 
 # Fitted detector + all headline numbers, without touching the notebooks

@@ -138,12 +138,14 @@ a fresh clone has no embeddings and cannot run the detection or clustering noteb
 they are rebuilt:
 
 ```bash
+python verification/rebuild_query_embeddings.py      # 7,543 corpus queries
 python anomaly_detection/rebuild_embedding_cache.py  # tools + evaluation queries
 ```
 
-This needs `NVIDIA_NIM_API_KEY` and reproduces the original vectors to cosine 0.99997, but
-does not cover the 7,543 corpus-query embeddings. For those, take the complete cache from
-[`release/embeddings/`](release/README.md), which is shipped with this repository.
+Both need `NVIDIA_NIM_API_KEY`; together they are ~2,700 short texts, well inside the free
+tier, and reproduce the original vectors to cosine 0.99997. Alternatively, take the
+complete cache from [`release/embeddings/`](release/README.md), which is shipped with this
+repository.
 
 ---
 
