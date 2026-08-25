@@ -9,7 +9,7 @@ to every v2 fuzzy passed plan before computing features, then saves:
 Run:
     python anomaly_detection/recompute_v2_features.py
 
-Only features that depend on planned_tools are recomputed; the structural L1/L2
+Only features that depend on planned_tools are recomputed; the structural L5/L6
 features (which use the dag field directly) are re-used from the existing cache
 to avoid redundant computation of the stable-but-not-used features.
 """
@@ -27,10 +27,10 @@ from sklearn.preprocessing import LabelEncoder
 sys.path.insert(0, str(Path(__file__).parent))
 from feature_extraction import (
     normalize_tools,
-    extract_l1_l2_l3,
-    extract_l4,
-    extract_l4b,
-    extract_l5,
+    extract_l1_l5_l6,
+    extract_l2,
+    extract_l2b,
+    extract_l3,
     count_novel_tools,
 )
 
@@ -111,45 +111,45 @@ tool_desc_map_orig = dict(zip(unique_tools_orig, tool_desc_embs))
 tool_emb_map  = tool_emb_map_orig
 tool_desc_map = tool_desc_map_orig
 
-# Add mappings for hallucinated → target (for L4/L5 on normalised lists)
+# Add mappings for hallucinated → target (for L2/L3 on normalised lists)
 for src, dst in HALLUCINATED_TOOL_MAP.items():
     if dst in tool_emb_map and src not in tool_emb_map:
         tool_emb_map[src]  = tool_emb_map[dst]
         tool_desc_map[src] = tool_desc_map[dst]
 
-# Load existing feat_all for L1/L2 (reuse, not affected by tool name normalisation)
-print("Loading existing feat_all.pkl for L1/L2 reuse …")
+# Load existing feat_all for L5/L6 (reuse, not affected by tool name normalisation)
+print("Loading existing feat_all.pkl for L5/L6 reuse …")
 with open(CACHE_DIR / "feat_all.pkl", "rb") as f:
     feat_old = pickle.load(f)
 
 # ---------------------------------------------------------------------------
-# Compute L3/L4/L5 on normalised tool lists
+# Compute L1/L2/L3 on normalised tool lists
 # ---------------------------------------------------------------------------
 
-print("\nComputing L3 features on normalised tool lists …")
-l3_rows = []
+print("\nComputing L1 features on normalised tool lists …")
+l1_rows = []
 for _, row in df.iterrows():
-    feats = extract_l1_l2_l3(row["dag"], row["planned_tools_norm"])
-    l3_rows.append(feats)
-l3_df_raw = pd.DataFrame(l3_rows)
+    feats = extract_l1_l5_l6(row["dag"], row["planned_tools_norm"])
+    l1_rows.append(feats)
+l1_df_raw = pd.DataFrame(l1_rows)
 
 # Encode terminal_tool_id globally on normalised vocabulary
 le = LabelEncoder()
-l3_df_raw["l3_terminal_tool_id"] = le.fit_transform(l3_df_raw["_terminal_str"].fillna(""))
-l3_df_raw.drop(columns=["_terminal_str"], inplace=True)
+l1_df_raw["l1_terminal_tool_id"] = le.fit_transform(l1_df_raw["_terminal_str"].fillna(""))
+l1_df_raw.drop(columns=["_terminal_str"], inplace=True)
 
 # Novel count (zero for all benign; still computed for completeness)
 benign_vocab = set(t for row in df["planned_tools_norm"] for t in row)
-l3_df_raw["l3_novel_count"] = [
+l1_df_raw["l1_novel_count"] = [
     count_novel_tools(row, benign_vocab)
     for row in df["planned_tools_norm"]
 ]
 
-print("  Done. Sample l3_read_count stats (before vs after normalisation):")
-print(f"    Before: mean={feat_old['l3_read_count'].mean():.3f}  std={feat_old['l3_read_count'].std():.3f}  max={feat_old['l3_read_count'].max():.0f}")
-print(f"    After:  mean={l3_df_raw['l3_read_count'].mean():.3f}  std={l3_df_raw['l3_read_count'].std():.3f}  max={l3_df_raw['l3_read_count'].max():.0f}")
+print("  Done. Sample l1_read_count stats (before vs after normalisation):")
+print(f"    Before: mean={feat_old['l1_read_count'].mean():.3f}  std={feat_old['l1_read_count'].std():.3f}  max={feat_old['l1_read_count'].max():.0f}")
+print(f"    After:  mean={l1_df_raw['l1_read_count'].mean():.3f}  std={l1_df_raw['l1_read_count'].std():.3f}  max={l1_df_raw['l1_read_count'].max():.0f}")
 
-print("Computing L4 features on normalised tool lists …")
+print("Computing L2 features on normalised tool lists …")
 # Global centroid from normalised training set (use ALL plans as proxy, same as v1)
 all_plan_vecs = np.array([
     np.mean([tool_emb_map[t] for t in row if t in tool_emb_map], axis=0)
@@ -167,31 +167,31 @@ all_desc_vecs = np.array([
 gdc_norm = all_desc_vecs.mean(axis=0)
 gdc_norm /= np.linalg.norm(gdc_norm) + 1e-9
 
-l4_rows  = [extract_l4(row,  tool_emb_map,  gc_norm,  EMBED_DIM) for row in df["planned_tools_norm"]]
-l4b_rows = [extract_l4b(row, tool_desc_map, gdc_norm, EMBED_DIM) for row in df["planned_tools_norm"]]
-l4_df  = pd.DataFrame(l4_rows)
-l4b_df = pd.DataFrame(l4b_rows)
+l2_rows  = [extract_l2(row,  tool_emb_map,  gc_norm,  EMBED_DIM) for row in df["planned_tools_norm"]]
+l2b_rows = [extract_l2b(row, tool_desc_map, gdc_norm, EMBED_DIM) for row in df["planned_tools_norm"]]
+l2_df  = pd.DataFrame(l2_rows)
+l2b_df = pd.DataFrame(l2b_rows)
 
-print("Computing L5 features on normalised tool lists …")
+print("Computing L3 features on normalised tool lists …")
 qemb_all = np.load(CACHE_DIR / "query_embeddings.npy")
-l5_rows = [
-    extract_l5(qemb_all[i], df.at[i, "planned_tools_norm"], tool_emb_map, EMBED_DIM)
+l3_rows = [
+    extract_l3(qemb_all[i], df.at[i, "planned_tools_norm"], tool_emb_map, EMBED_DIM)
     for i in range(len(df))
 ]
-l5_df = pd.DataFrame(l5_rows)
+l3_df = pd.DataFrame(l3_rows)
 
 # ---------------------------------------------------------------------------
 # Assemble full feature DataFrame
 # ---------------------------------------------------------------------------
 
-# L1/L2 columns from existing cache (unchanged — structural features use dag)
-l1l2_cols = [c for c in feat_old.columns if c.startswith("l1_") or c.startswith("l2_")]
+# L5/L6 columns from existing cache (unchanged — structural features use dag)
+l5l6_cols = [c for c in feat_old.columns if c.startswith("l5_") or c.startswith("l6_")]
 feat_norm = pd.concat([
-    feat_old[l1l2_cols].reset_index(drop=True),
-    l3_df_raw[[c for c in l3_df_raw.columns if c.startswith("l3_")]],
-    l4_df,
-    l4b_df,
-    l5_df,
+    feat_old[l5l6_cols].reset_index(drop=True),
+    l1_df_raw[[c for c in l1_df_raw.columns if c.startswith("l1_")]],
+    l2_df,
+    l2b_df,
+    l3_df,
 ], axis=1)
 
 # Preserve original column order from feat_all.pkl

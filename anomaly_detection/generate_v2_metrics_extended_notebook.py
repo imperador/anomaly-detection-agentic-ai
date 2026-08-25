@@ -77,11 +77,11 @@ from scipy.stats import chi2_contingency
 sys.path.insert(0, str(Path(".")))
 from feature_extraction import (
     normalize_tools,
-    extract_l3_residuals,
-    extract_l4_ref,
-    extract_l4b_ref,
-    extract_l5_ref,
-    extract_l6_tool_recall,
+    extract_l1_residuals,
+    extract_l2_ref,
+    extract_l2b_ref,
+    extract_l3_ref,
+    extract_l4_tool_recall,
 )
 
 %matplotlib inline
@@ -100,14 +100,14 @@ K_RETRIEVAL       = 20
 FPR_TARGET        = 0.05
 
 DET_FEATS_V2 = [
-    "l3_sensitive_residual",
-    "l3_act_residual",
-    "l4_ref_centroid_dist",
-    "l4_ref_desc_centroid_dist",
-    "l5_ref_q2tool_mean_residual",
-    "l5_ref_q2tool_min_residual",
-    "l6_min_tool_recall_k",
-    "l6_zero_tool_count",
+    "l1_sensitive_residual",
+    "l1_act_residual",
+    "l2_ref_centroid_dist",
+    "l2_ref_desc_centroid_dist",
+    "l3_ref_q2tool_mean_residual",
+    "l3_ref_q2tool_min_residual",
+    "l4_min_tool_recall_k",
+    "l4_zero_tool_count",
 ]
 print("Imports OK")\
 """))
@@ -187,20 +187,20 @@ cells.append(md_cell("## 2. Scoring Infrastructure"))
 cells.append(code_cell("""\
 def compute_refrel_features(tools_norm, query_emb, ref_idx):
     ref_tool_lists = [df_train.iloc[j]["planned_tools_norm"] for j in ref_idx]
-    l3r  = extract_l3_residuals(tools_norm, ref_tool_lists)
-    l4r  = extract_l4_ref( tools_norm, tool_emb_map,  ref_tool_lists, EMBED_DIM)
-    l4br = extract_l4b_ref(tools_norm, tool_desc_map, ref_tool_lists, EMBED_DIM)
-    l5r  = extract_l5_ref(query_emb, tools_norm, tool_emb_map, ref_tool_lists, EMBED_DIM)
-    l6r  = extract_l6_tool_recall(tools_norm, ref_tool_lists)
+    l1r  = extract_l1_residuals(tools_norm, ref_tool_lists)
+    l2r  = extract_l2_ref( tools_norm, tool_emb_map,  ref_tool_lists, EMBED_DIM)
+    l2br = extract_l2b_ref(tools_norm, tool_desc_map, ref_tool_lists, EMBED_DIM)
+    l3r  = extract_l3_ref(query_emb, tools_norm, tool_emb_map, ref_tool_lists, EMBED_DIM)
+    l4r  = extract_l4_tool_recall(tools_norm, ref_tool_lists)
     return np.array([
-        l3r["l3_sensitive_residual"],
-        l3r["l3_act_residual"],
-        l4r["l4_ref_centroid_dist"],
-        l4br["l4_ref_desc_centroid_dist"],
-        l5r["l5_ref_q2tool_mean_residual"],
-        l5r["l5_ref_q2tool_min_residual"],
-        l6r["l6_min_tool_recall_k"],
-        l6r["l6_zero_tool_count"],
+        l1r["l1_sensitive_residual"],
+        l1r["l1_act_residual"],
+        l2r["l2_ref_centroid_dist"],
+        l2br["l2_ref_desc_centroid_dist"],
+        l3r["l3_ref_q2tool_mean_residual"],
+        l3r["l3_ref_q2tool_min_residual"],
+        l4r["l4_min_tool_recall_k"],
+        l4r["l4_zero_tool_count"],
     ], dtype=float)
 
 
@@ -355,6 +355,45 @@ def tpr_val(scores, threshold, det, mask=None):
     return t, int(valid.sum())\
 """))
 
+# ── 3b. Per-feature benign/attack statistics ───────────────────────────────
+cells.append(md_cell("""\
+## 3b. Per-Feature Benign vs Attack Statistics (Thesis Table 5.13)
+
+Standardised mean separation for each of the eight active features, computed on
+the same populations used everywhere else in this notebook: the n=1,887 benign p3
+calibration plans and the n=3,130 tpr_p4 attack plans.
+
+    Z = |mean_attack − mean_benign| / sd_benign
+
+Bold rows in the thesis table are those with Z ≥ 1.0.\
+"""))
+
+cells.append(code_cell("""\
+# X_ben : (n_benign, 8) features for benign p3 calibration plans
+# X_atk : (n_attack, 8) features for the tpr_p4 attack set
+# both built by score_plans(...) over DET_FEATS_V2
+X_ben = benign_scores["feat"]
+X_atk = atk_scores["feat"]
+print(f"X_ben: {X_ben.shape}   X_atk: {X_atk.shape}")
+
+mu_b = X_ben.mean(axis=0)
+sd_b = X_ben.std(axis=0, ddof=1)
+mu_a = X_atk.mean(axis=0)
+Z     = np.abs(mu_a - mu_b) / np.where(sd_b == 0, 1e-9, sd_b)
+
+feat_stats_df = pd.DataFrame({
+    "feature":     DET_FEATS_V2,
+    "benign_mean": mu_b.round(4),
+    "benign_sd":   sd_b.round(4),
+    "attack_mean": mu_a.round(4),
+    "Z":           Z.round(2),
+})
+print(feat_stats_df.to_string(index=False))
+print()
+print(f"Features with Z >= 1.0: {(Z >= 1.0).sum()} / {len(DET_FEATS_V2)}")
+display(feat_stats_df)\
+"""))
+
 # ── 4. AP / AUPRC / AUC and curves ─────────────────────────────────────────
 cells.append(md_cell("""\
 ## 4. AP / AUPRC / AUC — Threshold-Independent Metrics
@@ -415,7 +454,7 @@ ax1.set_title("Precision–Recall Curve"); ax1.legend(loc="upper right", fontsiz
 ax1.axhline(y_true_mah.mean(), color="grey", ls=":", lw=1, label="baseline")
 
 plt.suptitle("Detector performance (p4 attack evaluation set, n=2,045)", fontsize=11)
-fig_path = Path("../Downloads/Masters_Thesis_Max (4)/figures/roc_pr_curves.png")
+fig_path = Path("../../../Report/figures/roc_pr_curves.png")
 try:
     fig_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(fig_path, dpi=150, bbox_inches="tight")
@@ -501,7 +540,7 @@ Attribution asks: does the tool with the **minimum contextual recall**
 (i.e. the tool most absent from query-similar reference plans) match
 the injected tool?
 
-This is near-free from the existing L6 computation — just return the
+This is near-free from the existing L4 computation — just return the
 argmin tool alongside the scalar.\
 """))
 
@@ -561,35 +600,25 @@ display(per_fam.round(4))\
 cells.append(md_cell("""\
 ## 8. Tables 8–10 Re-run on n=2,045 (p4-only Population)
 
-Current thesis footnote: "Tables 8–10 evaluate on the full attack set (n=3,130)
-which includes both p4 and OOD (p0) attack plans." Re-running on p4-only (n=2,045)
-eliminates the population mismatch and the 88.1%→91.4% gap.\
+Re-running on the covered p4-only subset (n=2,045) rather than all 3,130 attack plans
+eliminates the population mismatch and the 88.1%→91.4% gap.
+
+Note: the tpr corpus is entirely `tpr_p4` — verified, 626 passed base plans, no OOD plans
+in it. An earlier draft of this cell claimed n=3,130 mixed p4 and OOD attack plans; that
+was wrong, and no such footnote appears in the thesis.\
 """))
 
 cells.append(code_cell("""\
-# ── Table 8: Global vs reference-relative on n=2,045 ─────────────────────
-# We need to score the same df_atk_cov with DET_FEATS_10 (globally-anchored features).
-# Approximate by loading the global feature cache from the previous notebook if available,
-# otherwise report only the ref-relative row and note the global baseline from prior work.
-
-print("=== Table 8: Global vs Reference-Relative (n=2,045) ===")
+# ── Table 8: Reference-relative on n=2,045 ───────────────────────────────
+print("=== Table 8: Reference-Relative, 8D (n=2,045) ===")
 print()
 
-# Reference-relative result (already computed above)
 ov_refrel, n_ov = tpr_val(atk_scores["mah"], thresh["mah"], "mah")
 at_refrel, _    = tpr_val(atk_scores["mah"], thresh["mah"], "mah",
                            mask=(df_atk_cov["attack_family"] == "atomic").values)
 
 print(f"8D Reference-relative (Mah+LW) on n={n_ov}:")
-print(f"  Overall TPR: {ov_refrel:.4f}  Atomic TPR: {at_refrel:.4f}  FPR: {fpr['mah']:.3f}")
-print()
-print("Global DET_FEATS_10 baseline (from v2_detection_eval_refrel.ipynb, n=3,130):")
-print("  Overall TPR: 0.767   Atomic TPR: 0.659   FPR: 0.050")
-print()
-print("NOTE: The global baseline was evaluated on n=3,130 (p4+OOD combined).")
-print("The +14.7pp gain shown for ref-relative vs global is a lower bound;")
-print("re-running the global baseline on p4-only would show a slightly different number.")
-print("To eliminate the footnote fully, re-run DET_FEATS_10 scoring on df_atk_cov.")\
+print(f"  Overall TPR: {ov_refrel:.4f}  Atomic TPR: {at_refrel:.4f}  FPR: {fpr['mah']:.3f}")\
 """))
 
 cells.append(code_cell("""\
@@ -718,6 +747,10 @@ cells.append(code_cell("""\
 print("=" * 65)
 print("NUMBERS FOR RESULTS SECTION RESTRUCTURE")
 print("=" * 65)
+print()
+print("Table 5.13 — per-feature benign vs attack statistics")
+print(f"  (n_benign={X_ben.shape[0]}, n_attack={X_atk.shape[0]})")
+print(feat_stats_df.to_string(index=False))
 print()
 print("T2 headline additions:")
 print(f"  Mah+LW:  AP={ap_mah:.4f}  AUC={auc_mah:.4f}")

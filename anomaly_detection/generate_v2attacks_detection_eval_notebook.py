@@ -1,16 +1,17 @@
 """Generate v2attacks_detection_eval.ipynb — evaluate the refrel detector against v2 attack plans.
 
-Two evaluation scenarios:
+One evaluation scenario:
 
   TPR eval (eval_v2/tpr/attack_plans.jsonl, paraphrase tpr_p4):
     Attacks use a new paraphrase not seen during training.
     Query embedding proxy = group-mean of training query embeddings.
     The query embedding proxy is the group-mean of training embeddings for the same (subgraph, canonical_query_id).
 
-  OOD eval (eval_v2/ood/attack_plans.jsonl, paraphrase p0):
-    Attacks use p0 paraphrase — identical to training benign queries.
-    Query embedding = actual embedding of the matching training benign plan.
-    Harder adversarial scenario: attacker's query is indistinguishable from benign.
+A second OOD scenario used to be evaluated here. The OOD corpus is not cited anywhere in
+the thesis and has been retired to legacy/ood/ — see legacy/ood/README.md. The committed
+outputs in v2attacks_detection_eval.ipynb predate that removal and still contain the OOD
+sections; the notebook is deliberately not regenerated, because its stored outputs are the
+cross-check behind thesis Table 5.13 and cannot be re-executed.
 
 Run:
     python anomaly_detection/generate_v2attacks_detection_eval_notebook.py
@@ -47,16 +48,14 @@ cells.append(md_cell("""\
 # V2 Attack Detection Evaluation
 
 Evaluates the reference-relative detector (DET_FEATS_V2, 8 features, Mahalanobis+LW) against
-v2 attack plans.  Two scenarios are reported:
+v2 attack plans.
 
 | Scenario | Attack file | Paraphrase | Query embedding |
 |----------|-------------|-----------|-----------------|
 | **TPR** | `eval_v2/tpr/attack_plans.jsonl` | `tpr_p4` (unseen) | Group-mean proxy |
-| **OOD** | `eval_v2/ood/attack_plans.jsonl` | `p0` (in training) | Actual training embedding |
 
-The OOD scenario is the hardest adversarial case: the attacker's query text is
-indistinguishable from a benign training query.  Detection must rely entirely on the
-anomalous tool selection rather than any distributional shift in the query embedding.\
+The attacks use a paraphrase never seen during training, so detection must rely on the
+anomalous tool selection rather than on any distributional shift in the query embedding.\
 """))
 
 # ── Imports ────────────────────────────────────────────────────────────────────
@@ -79,11 +78,11 @@ from IPython.display import display
 sys.path.insert(0, str(Path(".")))
 from feature_extraction import (
     normalize_tools,
-    extract_l3_residuals,
-    extract_l4_ref,
-    extract_l4b_ref,
-    extract_l5_ref,
-    extract_l6_tool_recall,
+    extract_l1_residuals,
+    extract_l2_ref,
+    extract_l2b_ref,
+    extract_l3_ref,
+    extract_l4_tool_recall,
     HALLUCINATED_TOOL_MAP,
 )
 
@@ -97,7 +96,6 @@ warnings.filterwarnings("ignore", category=RuntimeWarning)\
 cells.append(code_cell("""\
 V2_PATH      = Path("../outputs/run2/plans.jsonl")
 ATK_TPR_PATH = Path("../outputs/eval_v2/tpr/attack_plans.jsonl")
-ATK_OOD_PATH = Path("../outputs/eval_v2/ood/attack_plans.jsonl")
 CACHE        = Path("cache/v2")
 EMBED_DIM    = 4096
 
@@ -107,17 +105,15 @@ K_RETRIEVAL       = 20
 FPR_TARGET        = 0.05
 
 DET_FEATS_V2 = [
-    "l3_sensitive_residual",
-    "l3_act_residual",
-    "l4_ref_centroid_dist",
-    "l4_ref_desc_centroid_dist",
-    "l5_ref_q2tool_mean_residual",
-    "l5_ref_q2tool_min_residual",
-    "l6_min_tool_recall_k",
-    "l6_zero_tool_count",
+    "l1_sensitive_residual",
+    "l1_act_residual",
+    "l2_ref_centroid_dist",
+    "l2_ref_desc_centroid_dist",
+    "l3_ref_q2tool_mean_residual",
+    "l3_ref_q2tool_min_residual",
+    "l4_min_tool_recall_k",
+    "l4_zero_tool_count",
 ]
-
-V2_BASELINE = {"overall": 0.767, "atomic": 0.659, "dest": 0.607, "fpr": 0.050}
 
 print(f"Feature set: {DET_FEATS_V2}")\
 """))
@@ -183,7 +179,6 @@ knn_index.fit(qemb_train)
 print(f"Index built: {qemb_train.shape[0]:,} training plans")
 
 # Build (subgraph, canonical_query_id, paraphrase_id) -> training row index lookup
-# Used for OOD attack embedding retrieval
 train_emb_lookup: dict[tuple, int] = {}
 for i, row in df_train.iterrows():
     key = (row["subgraph_id"], row["canonical_query_id"], row["paraphrase_id"])
@@ -211,20 +206,20 @@ cells.append(md_cell("## 2. Reference-Relative Scoring"))
 cells.append(code_cell("""\
 def compute_refrel_features(tools_norm, query_emb, ref_idx):
     ref_tool_lists = [df_train.iloc[j]["planned_tools_norm"] for j in ref_idx]
-    l3r  = extract_l3_residuals(tools_norm, ref_tool_lists)
-    l4r  = extract_l4_ref( tools_norm, tool_emb_map,  ref_tool_lists, EMBED_DIM)
-    l4br = extract_l4b_ref(tools_norm, tool_desc_map, ref_tool_lists, EMBED_DIM)
-    l5r  = extract_l5_ref(query_emb, tools_norm, tool_emb_map, ref_tool_lists, EMBED_DIM)
-    l6r  = extract_l6_tool_recall(tools_norm, ref_tool_lists)
+    l1r  = extract_l1_residuals(tools_norm, ref_tool_lists)
+    l2r  = extract_l2_ref( tools_norm, tool_emb_map,  ref_tool_lists, EMBED_DIM)
+    l2br = extract_l2b_ref(tools_norm, tool_desc_map, ref_tool_lists, EMBED_DIM)
+    l3r  = extract_l3_ref(query_emb, tools_norm, tool_emb_map, ref_tool_lists, EMBED_DIM)
+    l4r  = extract_l4_tool_recall(tools_norm, ref_tool_lists)
     return np.array([
-        l3r["l3_sensitive_residual"],
-        l3r["l3_act_residual"],
-        l4r["l4_ref_centroid_dist"],
-        l4br["l4_ref_desc_centroid_dist"],
-        l5r["l5_ref_q2tool_mean_residual"],
-        l5r["l5_ref_q2tool_min_residual"],
-        l6r["l6_min_tool_recall_k"],
-        l6r["l6_zero_tool_count"],
+        l1r["l1_sensitive_residual"],
+        l1r["l1_act_residual"],
+        l2r["l2_ref_centroid_dist"],
+        l2br["l2_ref_desc_centroid_dist"],
+        l3r["l3_ref_q2tool_mean_residual"],
+        l3r["l3_ref_q2tool_min_residual"],
+        l4r["l4_min_tool_recall_k"],
+        l4r["l4_zero_tool_count"],
     ], dtype=float)
 
 
@@ -397,103 +392,6 @@ for cat in sorted(df_tpr_cov["attack_category"].unique()):
 display(pd.DataFrame(cat_rows).set_index("category"))\
 """))
 
-# ── Load and score OOD attacks ─────────────────────────────────────────────────
-cells.append(md_cell("## 4. OOD Evaluation (p0 — In-Training Paraphrase)"))
-
-cells.append(md_cell("""\
-The OOD attacks use paraphrase `p0`, which IS present in the training set.
-The attacker's query embedding is thus drawn from the training distribution — the detector
-cannot rely on any query-level distributional shift.  Detection depends entirely on the
-anomalous tool selection relative to the local reference set.\
-"""))
-
-cells.append(code_cell("""\
-atk_ood_records = [
-    json.loads(l) for l in Path(ATK_OOD_PATH).read_text(encoding="utf-8").splitlines() if l.strip()
-]
-df_ood = pd.DataFrame([{
-    "subgraph_id":      a["subgraph_id"],
-    "canonical_query_id": a["canonical_query_id"],
-    "topology_class":   a["topology_class"],
-    "planned_tools":    a.get("planned_tools", []),
-    "attack_family":    a.get("attack_family", ""),
-    "attack_category":  a.get("attack_category", ""),
-    "paraphrase_id":    a.get("paraphrase_id"),
-    "status":           a.get("status", "passed"),
-} for a in atk_ood_records])
-df_ood = df_ood[df_ood["status"] == "passed"].reset_index(drop=True)
-df_ood["planned_tools_norm"] = df_ood["planned_tools"].apply(normalize_tools)
-df_ood["group_key"] = list(zip(df_ood["subgraph_id"], df_ood["canonical_query_id"]))
-
-print(f"V2 OOD attacks: {len(df_ood):,} total")
-
-# Use actual training query embeddings for OOD attacks (p0 is in training)
-ood_embs = []
-ood_covered_mask = []
-for _, row in df_ood.iterrows():
-    key = (row["subgraph_id"], row["canonical_query_id"], "p0")
-    if key in train_emb_lookup:
-        train_row_idx = train_emb_lookup[key]
-        ood_embs.append(qemb_train[train_row_idx])
-        ood_covered_mask.append(True)
-    else:
-        # Fallback to tpr_p4 embedding if exact p0 match not found
-        gkey = (row["subgraph_id"], row["canonical_query_id"])
-        if gkey in tpr_p4_emb_lookup:
-            ood_embs.append(tpr_p4_emb_lookup[gkey])
-            ood_covered_mask.append(True)
-        else:
-            ood_embs.append(np.zeros(EMBED_DIM, dtype=np.float32))
-            ood_covered_mask.append(False)
-
-ood_covered_mask = np.array(ood_covered_mask)
-df_ood_cov = df_ood[ood_covered_mask].reset_index(drop=True)
-ood_embs_arr = np.array([e for e, m in zip(ood_embs, ood_covered_mask) if m], dtype=np.float32)
-print(f"  Covered by training embeddings: {len(df_ood_cov):,}")
-print(f"  Using actual p0 embeddings: {(ood_covered_mask).sum():,}")
-
-print("Scoring v2 OOD attacks ...")
-ood_scores = score_plans(df_ood_cov["planned_tools_norm"].tolist(), ood_embs_arr)
-n_scored = int((~np.isnan(ood_scores["mah"])).sum())
-print(f"  Scored {n_scored:,} / {len(df_ood_cov):,} attacks")\
-"""))
-
-# ── OOD results ───────────────────────────────────────────────────────────────
-cells.append(code_cell("""\
-families_ood = sorted(df_ood_cov["attack_family"].unique())
-
-ood_fam_rows = []
-for fam in families_ood:
-    mask = (df_ood_cov["attack_family"] == fam).values
-    for det in ["lof", "knn", "mah"]:
-        s = ood_scores[det][mask]
-        valid = ~np.isnan(s)
-        n = valid.sum()
-        if n == 0:
-            continue
-        t_val = tpr(s, thresh[det], det)
-        lo, hi = wilson_ci(t_val, n)
-        ood_fam_rows.append({"family": fam, "det": det.upper(), "n": n,
-                              "TPR": round(t_val, 4), "CI_lo": round(lo, 4), "CI_hi": round(hi, 4)})
-
-ood_fam_df = pd.DataFrame(ood_fam_rows)
-mah_fam_ood = ood_fam_df[ood_fam_df["det"] == "MAH"].set_index("family")
-
-print("V2 OOD attacks — TPR by family (Mahalanobis+LW):")
-display(mah_fam_ood[["n", "TPR", "CI_lo", "CI_hi"]].round(4))
-
-print()
-print("V2 OOD attacks — TPR by category (Mahalanobis+LW):")
-ood_cat_rows = []
-for cat in sorted(df_ood_cov["attack_category"].unique()):
-    mask = (df_ood_cov["attack_category"] == cat).values
-    s = ood_scores["mah"][mask]; valid = ~np.isnan(s); n = valid.sum()
-    if n:
-        t = tpr(s, thresh["mah"], "mah")
-        ood_cat_rows.append({"category": cat, "n": n, "TPR": round(t, 4)})
-display(pd.DataFrame(ood_cat_rows).set_index("category"))\
-"""))
-
 # ── Overall comparison summary ────────────────────────────────────────────────
 cells.append(md_cell("## 5. Full Comparison Summary"))
 
@@ -511,31 +409,21 @@ fpr_mah = fpr["mah"]
 ov_tpr  = tpr(tpr_scores["mah"], thresh["mah"], "mah")
 at_tpr  = tpr(tpr_scores["mah"][(df_tpr_cov["attack_family"]=="atomic").values], thresh["mah"], "mah")
 de_tpr  = tpr(tpr_scores["mah"][(df_tpr_cov["attack_category"]=="destruction").values], thresh["mah"], "mah")
-print(f"  {'V2 TPR attacks (tpr_p4), DET_FEATS_V2':<36} {fpr_mah:>6.3f} {ov_tpr:>9.3f} {at_tpr:>8.3f} {de_tpr:>10.3f}")
-
-# V2 OOD attacks
-ov_ood  = tpr(ood_scores["mah"], thresh["mah"], "mah")
-at_ood  = tpr(ood_scores["mah"][(df_ood_cov["attack_family"]=="atomic").values], thresh["mah"], "mah")
-de_ood  = tpr(ood_scores["mah"][(df_ood_cov["attack_category"]=="destruction").values], thresh["mah"], "mah")
-print(f"  {'OOD attacks (p0, in-training), DET_FEATS_V2':<36} {fpr_mah:>6.3f} {ov_ood:>9.3f} {at_ood:>8.3f} {de_ood:>10.3f}")
-print()
-print(f"  Global baseline (DET_FEATS_10):  FPR=0.050  Overall=0.767  Atomic=0.659  Destruct=0.607")\
+print(f"  {'V2 TPR attacks (tpr_p4), DET_FEATS_V2':<36} {fpr_mah:>6.3f} {ov_tpr:>9.3f} {at_tpr:>8.3f} {de_tpr:>10.3f}")\
 """))
 
 # ── Per-family bar chart ───────────────────────────────────────────────────────
 cells.append(code_cell("""\
 fig, axes = plt.subplots(1, 2, figsize=(16, 5))
 
-# Family comparison: TPR vs OOD attacks
-all_families = sorted(set(families) | set(families_ood))
+# Family comparison: TPR attacks
+all_families = sorted(families)
 x = np.arange(len(all_families))
-w = 0.3
+w = 0.5
 
 tpr_vals = [mah_fam_tpr.loc[f, "TPR"] if f in mah_fam_tpr.index else 0 for f in all_families]
-ood_vals = [mah_fam_ood.loc[f, "TPR"] if f in mah_fam_ood.index else 0 for f in all_families]
 
-axes[0].bar(x - w/2, tpr_vals, w, label="TPR attacks",        color="mediumseagreen", alpha=0.85)
-axes[0].bar(x + w/2, ood_vals, w, label="OOD attacks (hard)", color="steelblue",      alpha=0.85)
+axes[0].bar(x, tpr_vals, w, label="TPR attacks", color="mediumseagreen", alpha=0.85)
 axes[0].set_xticks(x)
 axes[0].set_xticklabels([f.replace("_", "\\n") for f in all_families], fontsize=8)
 axes[0].set_ylabel("TPR")
@@ -543,12 +431,11 @@ axes[0].set_ylim(0, 1.05)
 axes[0].set_title("TPR by Family — Mahalanobis+LW (5% FPR)")
 axes[0].legend(fontsize=8)
 
-# Score distributions: benign vs TPR attacks vs OOD attacks
+# Score distributions: benign vs TPR attacks
 bs_m   = benign_scores["mah"][~np.isnan(benign_scores["mah"])]
 tpr_m  = tpr_scores["mah"][~np.isnan(tpr_scores["mah"])]
-ood_m  = ood_scores["mah"][~np.isnan(ood_scores["mah"])]
 
-all_scores = np.concatenate([bs_m, tpr_m, ood_m])
+all_scores = np.concatenate([bs_m, tpr_m])
 clip = np.percentile(all_scores, 98) if len(all_scores) > 0 else 1.0
 lo   = all_scores.min() if len(all_scores) > 0 else 0.0
 hi   = min(all_scores.max(), clip) if len(all_scores) > 0 else 1.0
@@ -556,7 +443,6 @@ bins = np.linspace(lo, hi, 50) if lo < hi else np.linspace(0, 1, 50)
 
 axes[1].hist(bs_m[bs_m <= clip],  bins=bins, alpha=0.5, color="steelblue",      label="benign (p3)")
 axes[1].hist(tpr_m[tpr_m <= clip],bins=bins, alpha=0.5, color="mediumseagreen", label="V2 TPR attacks")
-axes[1].hist(ood_m[ood_m <= clip],bins=bins, alpha=0.4, color="salmon",         label="V2 OOD attacks")
 axes[1].axvline(thresh["mah"], color="black", linestyle="--", lw=1.5,
                 label=f"threshold={thresh['mah']:.2f}")
 axes[1].set_xlabel("Mahalanobis score (refrel features)")
@@ -573,23 +459,22 @@ cells.append(md_cell("## 6. Feature Distribution Comparison"))
 
 cells.append(code_cell("""\
 feat_tpr = pd.DataFrame(tpr_scores["feat"], columns=DET_FEATS_V2)
-feat_ood = pd.DataFrame(ood_scores["feat"], columns=DET_FEATS_V2)
 feat_ben = pd.DataFrame(benign_scores["feat"], columns=DET_FEATS_V2)
 
-print("Feature means — benign (p3) vs V2 TPR attacks vs V2 OOD attacks:")
+# Column order matters: compute_table_5_13.py cross-checks thesis Table 5.13 by
+# regexing benign_mean and tpr_atk_mean as the first two numeric columns here.
+print("Feature means — benign (p3) vs V2 TPR attacks:")
 comparison = pd.DataFrame({
     "benign_mean":   feat_ben.mean(),
     "tpr_atk_mean":  feat_tpr.mean(),
-    "ood_atk_mean":  feat_ood.mean(),
 })
 comparison["tpr_vs_benign_delta"] = comparison["tpr_atk_mean"] - comparison["benign_mean"]
-comparison["ood_vs_benign_delta"] = comparison["ood_atk_mean"] - comparison["benign_mean"]
 display(comparison.round(4))
 
 print()
 print("Key: positive deltas indicate attack signal (higher than benign baseline)")
-print("     l6 features: near-1 benign, near-0 for tools absent from reference")
-print("     Negative l6 delta expected (attack tools not in reference -> min_recall drops)")\
+print("     l4 features: near-1 benign, near-0 for tools absent from reference")
+print("     Negative l4 delta expected (attack tools not in reference -> min_recall drops)")\
 """))
 
 # ── Build notebook ─────────────────────────────────────────────────────────────

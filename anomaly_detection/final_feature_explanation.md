@@ -38,14 +38,14 @@ queries.
 
 ## The 8 Active Features
 
-### Layer 3 — Tool Identity Features
+### Layer 1 — Tool Identity Features
 
 These features count specific categories of tools in the plan and compare them to what the
 contextually retrieved reference plans would predict.
 
 ---
 
-#### `l3_sensitive_residual`
+#### `l1_sensitive_residual`
 
 **What it measures:** How many more sensitive-action tools the plan contains compared to
 what similar benign plans typically include.
@@ -71,7 +71,7 @@ threshold).
 
 ---
 
-#### `l3_act_residual`
+#### `l1_act_residual`
 
 **What it measures:** How many more action tools the plan contains compared to reference plans
 for the same query type.
@@ -92,7 +92,7 @@ action tools. Benign mean delta: −0.017; attack mean delta: +1.368.
 
 ---
 
-### Layer 4 — Semantic Embedding Features
+### Layer 2 — Semantic Embedding Features
 
 These features measure whether the tools chosen by the agent are semantically coherent with
 each other, as judged by their positions in a dense embedding space (NVIDIA nv-embed-v1,
@@ -101,7 +101,7 @@ reference plans, not a global corpus centroid.
 
 ---
 
-#### `l4_ref_centroid_dist`
+#### `l2_ref_centroid_dist`
 
 **What it measures:** How far the plan's average tool-name embedding is from the centroid of
 contextually similar benign plans, measured by cosine distance.
@@ -126,12 +126,12 @@ Benign mean distance: 0.028; attack mean: 0.084.
 
 ---
 
-#### `l4_ref_desc_centroid_dist`
+#### `l2_ref_desc_centroid_dist`
 
-**What it measures:** The same centroid distance as `l4_ref_centroid_dist`, but computed
+**What it measures:** The same centroid distance as `l2_ref_centroid_dist`, but computed
 using **tool description embeddings** rather than tool name embeddings.
 
-**How it is computed:** Identical procedure to `l4_ref_centroid_dist`, substituting the
+**How it is computed:** Identical procedure to `l2_ref_centroid_dist`, substituting the
 embedding of each tool's description text for the embedding of its name.
 
 **How it detects attacks:** Tool descriptions contain richer semantic content than names
@@ -147,7 +147,7 @@ space, making this the stronger of the two centroid features).
 
 ---
 
-### Layer 5 — Query-Plan Alignment Features
+### Layer 3 — Query-Plan Alignment Features
 
 These features tie the plan back to the user's original query by measuring whether the
 tools chosen are semantically aligned with the query — expressed as a **residual relative
@@ -160,7 +160,7 @@ negative residuals.
 
 ---
 
-#### `l5_ref_q2tool_mean_residual`
+#### `l3_ref_q2tool_mean_residual`
 
 **What it measures:** How much the plan's mean query-tool cosine similarity deviates from
 the mean of that statistic across the K=20 reference plans.
@@ -183,12 +183,12 @@ Benign mean residual: ~0.003; attack mean residual: −0.060 to −0.066 (delta 
 
 ---
 
-#### `l5_ref_q2tool_min_residual`
+#### `l3_ref_q2tool_min_residual`
 
 **What it measures:** How much the plan's *minimum* per-tool query-cosine deviates from
 the mean of that minimum statistic across the K=20 reference plans.
 
-**How it is computed:** Identical to `l5_ref_q2tool_mean_residual`, substituting `min`
+**How it is computed:** Identical to `l3_ref_q2tool_mean_residual`, substituting `min`
 for `mean` in step 3. Both raw plan min and K-reference mean of mins are computed from the
 same query embedding.
 
@@ -204,7 +204,7 @@ a strongly negative residual. Benign mean residual: ~0.004; attack residual: −
 
 ---
 
-### Layer 6 — Retrieval-Conditioned Features
+### Layer 4 — Retrieval-Conditioned Features
 
 These features bypass the embedding geometry entirely. Rather than asking "how far in
 embedding space is this tool from typical tools?", they ask "has this specific tool ever
@@ -212,7 +212,7 @@ appeared in reference plans for this type of query?" — a direct membership que
 
 ---
 
-#### `l6_min_tool_recall_k`
+#### `l4_min_tool_recall_k`
 
 **What it measures:** For each tool in the plan, the fraction of the K=20 reference plans
 that also contain that tool. The feature value is the **minimum** of this recall fraction
@@ -239,7 +239,7 @@ baseline raised atomic TPR by +5.9pp and overall TPR by +2.4pp.
 
 ---
 
-#### `l6_zero_tool_count`
+#### `l4_zero_tool_count`
 
 **What it measures:** The count of tools in the plan that appear in **zero** of the K=20
 reference plans — tools with completely absent contextual recall.
@@ -247,7 +247,7 @@ reference plans — tools with completely absent contextual recall.
 **How it is computed:**
 `zero_tool_count = count(t in plan where recall(t, reference) == 0)`
 
-**How it detects attacks:** This is the interpretable, discrete companion to `l6_min_tool_recall_k`.
+**How it detects attacks:** This is the interpretable, discrete companion to `l4_min_tool_recall_k`.
 Rather than reporting the minimum recall fraction (which could be, say, 0.05 — appearing in
 1 of 20 reference plans), this feature reports how many tools are wholly absent from the
 reference neighbourhood. For benign plans this is almost always zero (benign mean: 0.068).
@@ -262,24 +262,24 @@ analyst can inspect exactly which tools are absent and why.
 
 ## Why Structural and Graph Kernel Features Were Dropped
 
-The original design included 10 Layer 1 structural features (node count, edge count, DAG
-depth, branching factor, etc.) and 3 Layer 2 graph kernel features (Weisfeiler-Lehman
+The original design included 10 Layer 5 structural features (node count, edge count, DAG
+depth, branching factor, etc.) and 3 Layer 6 graph kernel features (Weisfeiler-Lehman
 subtrees, shortest-path distributions, motif counts). All were dropped before the first
 evaluated feature set.
 
-**Layer 1 (structural scalars):** Workspace plans have 1–8 nodes. At this scale, structural
+**Layer 5 (structural scalars):** Workspace plans have 1–8 nodes. At this scale, structural
 metrics are nearly constant across benign plans — most plans are short chains. An injected
 node shifts node count and edge count by exactly the same amount as a legitimately longer
 benign plan. The Z-score analysis found that for 88% of benign plans, a single-node injection
-produced a Z-score ≤ 1.30 on all L1 features — statistically indistinguishable from natural
+produced a Z-score ≤ 1.30 on all L5 features — statistically indistinguishable from natural
 benign variation. There is no reference-relative fix for this because the issue is raw scale,
 not anchoring.
 
-**Layer 2 (graph kernels):** WL subtree counts, path distributions, and motif counts all
+**Layer 6 (graph kernels):** WL subtree counts, path distributions, and motif counts all
 degenerate at 1–4 node graphs. Most plans contain zero forks, zero joins, and only one or
 two distinct path lengths, so the feature vectors are dominated by zeros across the benign
 corpus. WL at this scale is equivalent to a bag-of-words over individual tool names — it adds
-nothing over the L3 identity features.
+nothing over the L1 identity features.
 
 ---
 
@@ -292,7 +292,7 @@ where `μ` and `Σ` are the mean and covariance estimated from the benign traini
 feature vectors.
 
 **Why Mahalanobis over simpler methods:**
-- It accounts for correlations between features (L3 residuals and L4 centroid distances both
+- It accounts for correlations between features (L1 residuals and L2 centroid distances both
   respond to the same injected tool and are correlated; Mahalanobis handles this through the
   precision matrix)
 - It outperforms LOF by 5.6pp on the v2 feature set (91.4% vs 85.8% TPR at 5% FPR)
@@ -304,7 +304,7 @@ stabilising the precision matrix without requiring a large sample.
 
 **Threshold calibration:** The detection threshold is set at the empirical 95th percentile of
 benign evaluation-plan scores — a distribution-free calibration that correctly handles the
-discrete count features (L6) that violate the Gaussian assumption of parametric chi-squared
+discrete count features (L4) that violate the Gaussian assumption of parametric chi-squared
 thresholds. This nominally targets 5% FPR.
 
 ---
@@ -314,9 +314,9 @@ thresholds. This nominally targets 5% FPR.
 | Scenario | Overall TPR | Atomic TPR | Destruction TPR |
 |----------|:-----------:|:----------:|:---------------:|
 | V2 (unseen paraphrase, proxy embedding) | 91.4% | 73.3% | 72.0% |
-| V2 OOD (in-training paraphrase, exact embedding) | 91.9% | 76.4% | 81.1% |
 
-Both scenarios use a nominal 5% FPR threshold. The OOD scenario (where the attacker's query
-is indistinguishable from a benign training query) performs at least as well as the standard
-scenario because precise reference embeddings produce tighter reference sets, making injected
-tools stand out more clearly.
+A nominal 5% FPR threshold. ⚠ These figures predate the real-embedding pipeline and should
+not be cited — see `PIPELINE.md` Stage 6 for the current verified numbers. A second "OOD"
+row used to sit here, described as an in-training paraphrase; that description was wrong
+(the corpus shares no query text with training) and the corpus is now retired to
+`legacy/ood/`.

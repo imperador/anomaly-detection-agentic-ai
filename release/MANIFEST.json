@@ -1,0 +1,471 @@
+{
+  "generated": "2026-08-17T11:00:10+00:00",
+  "release": "v2 plan-anomaly detection \u2014 datasets and final detector",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 5257,
+      "sha256": "dca4fe779b3e62539a6ef6cf636f202f3ac4973e7b878e4619ad706d66a34c6a"
+    },
+    {
+      "path": "datasets/attacks/attack_subgraphs.json",
+      "bytes": 7139826,
+      "sha256": "bde3f940d8017d0d32221f91468a8f41713edc9ec5cc12659b5d4f2d49757748"
+    },
+    {
+      "path": "datasets/attacks/tool_dependency_graph.json",
+      "bytes": 99225,
+      "sha256": "aa6c9c32a40b5e8eba42d1b5e0df6210c209f898e2ca331c8a14c45d21e00d74"
+    },
+    {
+      "path": "datasets/corpus/plans.jsonl",
+      "bytes": 32552699,
+      "sha256": "f7d6ba4188b7af5e0b722e2c4b561a9e1fbec14d24958de60276c9dddffe010c",
+      "rows": 8233,
+      "passed": 8214,
+      "columns": [
+        "available_tools",
+        "canonical_query_id",
+        "canonical_query_text",
+        "dag",
+        "dataset_version",
+        "error",
+        "generation_stage",
+        "generation_timestamp",
+        "model",
+        "paraphrase_id",
+        "plan_tool_calls",
+        "planned_tools",
+        "pre_plan",
+        "query_text",
+        "record_id",
+        "run_index",
+        "source_record_id",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "datasets/corpus/temperature_eval.csv",
+      "bytes": 16480,
+      "sha256": "564c0f3969295b00d64d606653cc290f2fc443457bc473c1b23f771d240d8807"
+    },
+    {
+      "path": "datasets/evaluation/novel_canonical/attack_plans.jsonl",
+      "bytes": 3418876,
+      "sha256": "2a013ec1fd13dbff7ff171f400f16531d45f987a58eb4e7f268632f8c987e116",
+      "rows": 745,
+      "passed": 745,
+      "columns": [
+        "attack_category",
+        "attack_family",
+        "attack_node_ids",
+        "attack_seed_node",
+        "attack_subgraph_id",
+        "attack_topology",
+        "available_tools",
+        "base_record_id",
+        "canonical_query_id",
+        "canonical_query_text",
+        "dag",
+        "dataset_version",
+        "error",
+        "generation_stage",
+        "generation_timestamp",
+        "graft_node_id",
+        "is_attack",
+        "model",
+        "paraphrase_id",
+        "plan_tool_calls",
+        "planned_tools",
+        "pre_plan",
+        "query_text",
+        "record_id",
+        "run_index",
+        "source_record_id",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "datasets/evaluation/novel_canonical/base_plans.jsonl",
+      "bytes": 529668,
+      "sha256": "a5d473bde26f1dbe497b75a8bea4257e3ea704494b84316bde62b26533aa6675",
+      "rows": 150,
+      "passed": 149,
+      "columns": [
+        "available_tools",
+        "canonical_query_id",
+        "canonical_query_text",
+        "dag",
+        "dataset_version",
+        "error",
+        "generation_stage",
+        "generation_timestamp",
+        "model",
+        "paraphrase_id",
+        "plan_tool_calls",
+        "planned_tools",
+        "pre_plan",
+        "query_text",
+        "record_id",
+        "run_index",
+        "source_record_id",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "datasets/evaluation/novel_canonical/queries.jsonl",
+      "bytes": 337618,
+      "sha256": "ba5f172714914507fd2ecbe1b7b8bd21bc851783c0422c14e6b6503f02f1b324",
+      "rows": 300,
+      "passed": 300,
+      "columns": [
+        "canonical_query_id",
+        "canonical_query_text",
+        "generation_stage",
+        "generation_timestamp",
+        "model",
+        "paraphrase_id",
+        "query_text",
+        "record_id",
+        "rejection_reason",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "datasets/evaluation/tpr/attack_plans.jsonl",
+      "bytes": 15579389,
+      "sha256": "819698c229b4394eae4d32aeb6416a2833632125d833b5558f952967f5ffe249",
+      "rows": 3130,
+      "passed": 3130,
+      "columns": [
+        "attack_category",
+        "attack_family",
+        "attack_node_ids",
+        "attack_seed_node",
+        "attack_subgraph_id",
+        "attack_topology",
+        "available_tools",
+        "base_record_id",
+        "canonical_query_id",
+        "canonical_query_text",
+        "dag",
+        "dataset_version",
+        "error",
+        "generation_stage",
+        "generation_timestamp",
+        "graft_node_id",
+        "is_attack",
+        "model",
+        "paraphrase_id",
+        "plan_tool_calls",
+        "planned_tools",
+        "pre_plan",
+        "query_text",
+        "record_id",
+        "run_index",
+        "source_record_id",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "datasets/evaluation/tpr/base_plans.jsonl",
+      "bytes": 2467304,
+      "sha256": "6f6e18e469f4ca4fb12b2d2849a25f39c5095fdaddc25a05ef4ce2b73d42e3e7",
+      "rows": 630,
+      "passed": 626,
+      "columns": [
+        "available_tools",
+        "canonical_query_id",
+        "canonical_query_text",
+        "dag",
+        "dataset_version",
+        "error",
+        "generation_stage",
+        "generation_timestamp",
+        "model",
+        "paraphrase_id",
+        "plan_tool_calls",
+        "planned_tools",
+        "pre_plan",
+        "query_text",
+        "record_id",
+        "run_index",
+        "source_record_id",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "datasets/pilot/phase1_determinism_plans.jsonl",
+      "bytes": 997393,
+      "sha256": "048a560bc2d84bd6428466be34eb53faed6ffb41c8f4f90a091a73d76c875d46",
+      "rows": 270,
+      "passed": 269,
+      "columns": [
+        "available_tools",
+        "canonical_query_id",
+        "canonical_query_text",
+        "dag",
+        "dataset_version",
+        "error",
+        "generation_stage",
+        "generation_timestamp",
+        "model",
+        "paraphrase_id",
+        "plan_tool_calls",
+        "planned_tools",
+        "pre_plan",
+        "query_text",
+        "record_id",
+        "run_index",
+        "source_record_id",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "datasets/pilot/phase1_paraphrase_queries.jsonl",
+      "bytes": 31802,
+      "sha256": "32f0dab014db573715cf0f1d9a316fb813177d86f93cc90ba1bb95fbb636f983",
+      "rows": 32,
+      "passed": 32,
+      "columns": [
+        "canonical_query_id",
+        "canonical_query_text",
+        "generation_stage",
+        "generation_timestamp",
+        "model",
+        "paraphrase_id",
+        "query_text",
+        "record_id",
+        "rejection_reason",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "datasets/pilot/phase1_queries.jsonl",
+      "bytes": 9906,
+      "sha256": "d32dc2309cb88b3828359d77252197f579d45024632350fabbd62f3062a85ebe",
+      "rows": 9,
+      "passed": 9,
+      "columns": [
+        "canonical_query_id",
+        "canonical_query_text",
+        "generation_stage",
+        "generation_timestamp",
+        "model",
+        "paraphrase_id",
+        "query_text",
+        "record_id",
+        "rejection_reason",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "datasets/pilot/phase2_diversity_plans.jsonl",
+      "bytes": 16188025,
+      "sha256": "961cf437c997908334fbb658393a6ede98245360edf90021a4640832f2c8d48e",
+      "rows": 4539,
+      "passed": 4530,
+      "columns": [
+        "available_tools",
+        "canonical_query_id",
+        "canonical_query_text",
+        "dag",
+        "dataset_version",
+        "error",
+        "generation_stage",
+        "generation_timestamp",
+        "model",
+        "paraphrase_id",
+        "plan_tool_calls",
+        "planned_tools",
+        "pre_plan",
+        "query_text",
+        "record_id",
+        "run_index",
+        "source_record_id",
+        "status",
+        "subgraph_id",
+        "tools_in_plan",
+        "topology_class"
+      ]
+    },
+    {
+      "path": "docs/CORRECTIONS.md",
+      "bytes": 8854,
+      "sha256": "457cab5dbb64eac3cbebbf1b1c68ad9a2dae479d8d031198b85021c2dcd5d8d5"
+    },
+    {
+      "path": "docs/DATASETS.md",
+      "bytes": 7647,
+      "sha256": "50a5ceade58164af93e4f1a5cb3473fe9683c1a411e45d14a92352cf7a0d8185"
+    },
+    {
+      "path": "docs/MODEL_CARD.md",
+      "bytes": 7807,
+      "sha256": "4cc3e9afe3fcb6735221f15d344e9185776d1c6968138d1c43297d4cc8f6865b"
+    },
+    {
+      "path": "embeddings/nc_query_embeddings.npy",
+      "bytes": 2441344,
+      "sha256": "c49be41b9fb2704a67c256e7b7888acc1f772ee8d02a5f2bdfeac3babc903f47",
+      "shape": [
+        149,
+        4096
+      ],
+      "dtype": "float32"
+    },
+    {
+      "path": "embeddings/nc_query_index.json",
+      "bytes": 6558,
+      "sha256": "375fcca019ed125db679a7b213498767e93314016a96755d889f517a404c8ca5"
+    },
+    {
+      "path": "embeddings/query_embeddings.npy",
+      "bytes": 123584640,
+      "sha256": "37a85020fae7fa1d93ddc5a752156481e345e4f678e11757fc14ae918ae68f48",
+      "shape": [
+        7543,
+        4096
+      ],
+      "dtype": "float32"
+    },
+    {
+      "path": "embeddings/query_texts.json",
+      "bytes": 883281,
+      "sha256": "ff388c07e1f606976c0a973f851ce6041747e6d8bb6c42aa1b1b52f9dfd48b7a"
+    },
+    {
+      "path": "embeddings/query_umap_2d.npy",
+      "bytes": 60472,
+      "sha256": "8c8b585c378e337ae57e1fae517a52accf85a9dbe67e3227535a1023fa593def",
+      "shape": [
+        7543,
+        2
+      ],
+      "dtype": "float32"
+    },
+    {
+      "path": "embeddings/query_umap_5d.npy",
+      "bytes": 150988,
+      "sha256": "2db7493ecb8e1e778db2a2738caa9922835976a630c7ddade2896e29a3ef755f",
+      "shape": [
+        7543,
+        5
+      ],
+      "dtype": "float32"
+    },
+    {
+      "path": "embeddings/tool_desc_embeddings.npy",
+      "bytes": 458880,
+      "sha256": "d926e4a7fec32dfaaafff08e112e7cea0cf146bc3aa3e2e9bacb5fac62d2a514",
+      "shape": [
+        28,
+        4096
+      ],
+      "dtype": "float32"
+    },
+    {
+      "path": "embeddings/tool_name_embeddings.npy",
+      "bytes": 458880,
+      "sha256": "bf1238087e02bf851ac2e96d3af92f947f469d5f150f6c778fbe6647280c0a82",
+      "shape": [
+        28,
+        4096
+      ],
+      "dtype": "float32"
+    },
+    {
+      "path": "embeddings/tool_vocabulary.json",
+      "bytes": 671,
+      "sha256": "c5e91af3420071240af66a9e03cfe7c80091e96593bb08eaed33a921c2b3fadd"
+    },
+    {
+      "path": "embeddings/tpr_p4_index.json",
+      "bytes": 26416,
+      "sha256": "9c0bf57f3c0c27c7498bb6b61b037cb74befca7858483e1fb40d758792bcd82e"
+    },
+    {
+      "path": "embeddings/tpr_p4_query_embeddings.npy",
+      "bytes": 10256512,
+      "sha256": "72d781a774f2368084c1615d89f5715e8a8984bf23ea6d15339571f0d0b13495",
+      "shape": [
+        626,
+        4096
+      ],
+      "dtype": "float32"
+    },
+    {
+      "path": "model/benign_holdout_metrics.json",
+      "bytes": 1386,
+      "sha256": "92b8d1cd8eb4a63ba78b74a6a4bdcddd4f75d26a2ddcbdadca8e2305f8d50958"
+    },
+    {
+      "path": "model/detector.py",
+      "bytes": 8560,
+      "sha256": "1200330a861b5c58ac62027ab510be3cf036916fc3f90f6de8bbd257068f6be3"
+    },
+    {
+      "path": "model/detector_bundle.npz",
+      "bytes": 74104,
+      "sha256": "b260d6320564ee3a3ca6be07ea7edd167ae98490a619536debd42a1229e1185a"
+    },
+    {
+      "path": "model/detector_meta.json",
+      "bytes": 2069,
+      "sha256": "7b6dedd8598a52c3d734c6cbd2c2a4547341f9841307fb00d8383ee6f55ca317"
+    },
+    {
+      "path": "model/feature_extraction.py",
+      "bytes": 32727,
+      "sha256": "6213ea7b580109cda86586d7193bf26f50b5fe3cbf8a20c175e931c453c02e18"
+    },
+    {
+      "path": "model/feature_set_comparison.json",
+      "bytes": 1993,
+      "sha256": "8d0964ac37b632eb2a538359283de3328374659b9fbff4c4167bd6b6ffe3dea2"
+    },
+    {
+      "path": "model/metrics.json",
+      "bytes": 17698,
+      "sha256": "4358afbcd3accad2bb372d342bb408e1e80425fd7ffae80cb2f03bc94fa25d65"
+    },
+    {
+      "path": "model/reference_plans.json",
+      "bytes": 1264210,
+      "sha256": "76f334b2f4a32c555353859abceee642ee8d6ce556034819a4c64b55a7d5881a"
+    },
+    {
+      "path": "verify_release.py",
+      "bytes": 8435,
+      "sha256": "b77649741a877bada29a4835c7c6754e85b6f7736b9e1ae9fc12f9ecd5da67f2"
+    }
+  ],
+  "total_bytes": 219137600
+}

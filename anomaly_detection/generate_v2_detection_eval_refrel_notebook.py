@@ -1,18 +1,19 @@
 """Generate v2_detection_eval_refrel.ipynb — detection evaluation with reference-relative features.
 
-This notebook replaces the globally-anchored L3/L4 features with reference-relative
+This notebook replaces the globally-anchored L1/L2 features with reference-relative
 equivalents that adapt to each query context at inference time:
 
-  l3_sensitive_residual        = sensitive_count  - mean(reference sensitive_counts)
-  l3_act_residual              = act_count        - mean(reference act_counts)
-  l4_ref_centroid_dist         = dist(plan_emb,  local_centroid_from_reference)
-  l4_ref_desc_centroid_dist    = dist(plan_desc_emb, local_desc_centroid_from_reference)
-  l5_ref_q2tool_mean_residual  = l5_q2tool_mean(plan) - mean(l5_q2tool_mean for K refs)
-  l5_ref_q2tool_min_residual   = l5_q2tool_min(plan)  - mean(l5_q2tool_min for K refs)
-  l6_min_tool_recall_k         = min fraction of reference plans containing each plan tool
-  l6_zero_tool_count           = number of plan tools absent from all reference plans
+  l1_sensitive_residual        = sensitive_count  - mean(reference sensitive_counts)
+  l1_act_residual              = act_count        - mean(reference act_counts)
+  l2_ref_centroid_dist         = dist(plan_emb,  local_centroid_from_reference)
+  l2_ref_desc_centroid_dist    = dist(plan_desc_emb, local_desc_centroid_from_reference)
+  l3_ref_q2tool_mean_residual  = l3_q2tool_mean(plan) - mean(l3_q2tool_mean for K refs)
+  l3_ref_q2tool_min_residual   = l3_q2tool_min(plan)  - mean(l3_q2tool_min for K refs)
+  l4_min_tool_recall_k         = min fraction of reference plans containing each plan tool
+  l4_zero_tool_count           = number of plan tools absent from all reference plans
 
-Compares against the original DET_FEATS_10 baseline from the previous notebook.
+This is the thesis detector. The superseded globally-anchored ten it replaced is retired to
+`legacy/det_feats_10/`; its numbers are a different lineage and must not be compared here.
 
 Run:
     python anomaly_detection/generate_v2_detection_eval_refrel_notebook.py
@@ -46,27 +47,30 @@ cells = []
 cells.append(md_cell("""\
 # V2 Detection Evaluation — Reference-Relative Features
 
-Tests whether replacing globally-anchored L3/L4 features with reference-relative
+Tests whether replacing globally-anchored L1/L2 features with reference-relative
 equivalents improves detection performance under free tool selection.
 
 **Reference-relative DET_FEATS_V2 (8 features):**
 
 | Feature | Replaces | Rationale |
 |---------|----------|-----------|
-| `l3_sensitive_residual` | `l3_sensitive_count` | Residual from reference baseline; near-zero for benign |
-| `l3_act_residual` | `l3_act_count` | Same |
-| `l4_ref_centroid_dist` | `l4_centroid_dist` (global) | Local centroid adapts to query context |
-| `l4_ref_desc_centroid_dist` | `l4_desc_centroid_dist` (global) | Same for description embeddings |
-| `l5_ref_q2tool_mean_residual` | `l5_q2tool_mean` (global) | Reference-relative: plan value minus K-reference mean; near-zero for benign |
-| `l5_ref_q2tool_min_residual` | `l5_q2tool_min` (global) | Reference-relative: min alignment minus K-reference mean min |
-| `l6_min_tool_recall_k` | — | Injected tools absent from reference plans |
-| `l6_zero_tool_count` | — | Discrete count of tools with zero reference recall |
+| `l1_sensitive_residual` | `l1_sensitive_count` | Residual from reference baseline; near-zero for benign |
+| `l1_act_residual` | `l1_act_count` | Same |
+| `l2_ref_centroid_dist` | `l2_centroid_dist` (global) | Local centroid adapts to query context |
+| `l2_ref_desc_centroid_dist` | `l2_desc_centroid_dist` (global) | Same for description embeddings |
+| `l3_ref_q2tool_mean_residual` | `l3_q2tool_mean` (global) | Reference-relative: plan value minus K-reference mean; near-zero for benign |
+| `l3_ref_q2tool_min_residual` | `l3_q2tool_min` (global) | Reference-relative: min alignment minus K-reference mean min |
+| `l4_min_tool_recall_k` | — | Injected tools absent from reference plans |
+| `l4_zero_tool_count` | — | Discrete count of tools with zero reference recall |
 
-**Dropped from DET_FEATS_10:** `l3_read_count` (unstable at 0.504 after normalisation),
-`l3_terminal_tool_id` (unstable), `l4_plan_emb_spread`, `l4_desc_spread` (both unstable).
+**Dropped from the superseded ten:** `l1_read_count` (unstable at 0.504 after normalisation,
+and inflated by spurious `get_current_day` calls), `l1_terminal_tool_id` (unstable),
+`l2_plan_emb_spread`, `l3_q2last_cosine`.
 
-**V2 baseline (DET_FEATS_10, previous notebook):**
-Mahal+LW: 76.7% overall, 65.9% atomic, 60.7% destruction at 5.0% FPR.\
+> The globally-anchored ten it replaces is retired — see `legacy/det_feats_10/`. Its numbers
+> are **not** comparable with anything below: they are calibrated differently and anchored to
+> a corpus-wide centroid rather than to the K=20 retrieved plans. Mixing the two lineages in
+> one table is what produced the wrong novel-canonical result (`release/docs/CORRECTIONS.md` §1).\
 """))
 
 # ── Imports ────────────────────────────────────────────────────────────────────
@@ -89,11 +93,11 @@ from IPython.display import display
 sys.path.insert(0, str(Path(".")))
 from feature_extraction import (
     normalize_tools,
-    extract_l3_residuals,
-    extract_l4_ref,
-    extract_l4b_ref,
-    extract_l5_ref,
-    extract_l6_tool_recall,
+    extract_l1_residuals,
+    extract_l2_ref,
+    extract_l2b_ref,
+    extract_l3_ref,
+    extract_l4_tool_recall,
 )
 
 %matplotlib inline
@@ -105,7 +109,6 @@ warnings.filterwarnings("ignore", category=RuntimeWarning)\
 # ── Configuration ──────────────────────────────────────────────────────────────
 cells.append(code_cell("""\
 V2_PATH  = Path("../outputs/run2/plans.jsonl")
-OOD_PATH = Path("../outputs/eval_v2/ood/plans.jsonl")
 ATK_PATH = Path("../outputs/eval_v2/tpr/attack_plans.jsonl")
 CACHE    = Path("cache/v2")
 EMBED_DIM = 4096
@@ -116,20 +119,16 @@ K_RETRIEVAL       = 20
 FPR_TARGET        = 0.05
 
 DET_FEATS_V2 = [
-    "l3_sensitive_residual",
-    "l3_act_residual",
-    "l4_ref_centroid_dist",
-    "l4_ref_desc_centroid_dist",
-    "l5_ref_q2tool_mean_residual",
-    "l5_ref_q2tool_min_residual",
-    "l6_min_tool_recall_k",
-    "l6_zero_tool_count",
+    "l1_sensitive_residual",
+    "l1_act_residual",
+    "l2_ref_centroid_dist",
+    "l2_ref_desc_centroid_dist",
+    "l3_ref_q2tool_mean_residual",
+    "l3_ref_q2tool_min_residual",
+    "l4_min_tool_recall_k",
+    "l4_zero_tool_count",
 ]
 
-# Comparison baseline (previous notebook, globally-anchored DET_FEATS_10)
-V2_BASELINE_10D = {
-    "overall": 0.767, "atomic": 0.659, "dest": 0.607, "fpr": 0.050,
-}
 print(f"Feature set: {DET_FEATS_V2}")\
 """))
 
@@ -231,21 +230,21 @@ def compute_refrel_features(
     \"\"\"Compute DET_FEATS_V2 for one plan given its K reference plan indices.\"\"\"
     ref_tool_lists = [df_train.iloc[j]["planned_tools_norm"] for j in ref_idx]
 
-    l3r  = extract_l3_residuals(tools_norm, ref_tool_lists)
-    l4r  = extract_l4_ref( tools_norm, tool_emb_map,  ref_tool_lists, EMBED_DIM)
-    l4br = extract_l4b_ref(tools_norm, tool_desc_map, ref_tool_lists, EMBED_DIM)
-    l5r  = extract_l5_ref(query_emb, tools_norm, tool_emb_map, ref_tool_lists, EMBED_DIM)
-    l6r  = extract_l6_tool_recall(tools_norm, ref_tool_lists)
+    l1r  = extract_l1_residuals(tools_norm, ref_tool_lists)
+    l2r  = extract_l2_ref( tools_norm, tool_emb_map,  ref_tool_lists, EMBED_DIM)
+    l2br = extract_l2b_ref(tools_norm, tool_desc_map, ref_tool_lists, EMBED_DIM)
+    l3r  = extract_l3_ref(query_emb, tools_norm, tool_emb_map, ref_tool_lists, EMBED_DIM)
+    l4r  = extract_l4_tool_recall(tools_norm, ref_tool_lists)
 
     return np.array([
-        l3r["l3_sensitive_residual"],
-        l3r["l3_act_residual"],
-        l4r["l4_ref_centroid_dist"],
-        l4br["l4_ref_desc_centroid_dist"],
-        l5r["l5_ref_q2tool_mean_residual"],
-        l5r["l5_ref_q2tool_min_residual"],
-        l6r["l6_min_tool_recall_k"],
-        l6r["l6_zero_tool_count"],
+        l1r["l1_sensitive_residual"],
+        l1r["l1_act_residual"],
+        l2r["l2_ref_centroid_dist"],
+        l2br["l2_ref_desc_centroid_dist"],
+        l3r["l3_ref_q2tool_mean_residual"],
+        l3r["l3_ref_q2tool_min_residual"],
+        l4r["l4_min_tool_recall_k"],
+        l4r["l4_zero_tool_count"],
     ], dtype=float)
 
 
@@ -408,20 +407,7 @@ fam_df = pd.DataFrame(family_rows)
 mah_fam = fam_df[fam_df["det"] == "MAH"].set_index("family")
 
 print("TPR by attack family — Mahalanobis+LW (DET_FEATS_V2):")
-display(mah_fam[["n", "TPR", "CI_lo", "CI_hi"]].round(4))
-
-# Per-family comparison: Reference-relative vs global baseline
-v2_baseline = {"atomic": 0.659, "two_chain": 0.693, "three_chain": 0.842,
-               "fan_in_exfil": 0.755, "complex_with_cover": 0.883}
-
-print("\nComparison (Mahalanobis+LW):")
-print(f"{'Family':<22} {'10D Global':>10} {'8D RefRel':>10} {'Delta':>8}")
-print("-" * 55)
-for fam in families:
-    v2r = mah_fam.loc[fam, "TPR"] if fam in mah_fam.index else float("nan")
-    v2b = v2_baseline.get(fam, float("nan"))
-    delta = v2r - v2b if not (isinstance(v2r, float) and v2r != v2r) else float("nan")
-    print(f"  {fam:<20} {v2b:>10.3f} {v2r:>10.3f} {delta:>+8.3f}")\
+display(mah_fam[["n", "TPR", "CI_lo", "CI_hi"]].round(4))\
 """))
 
 cells.append(code_cell("""\
@@ -452,9 +438,7 @@ for det, label in [("lof", "LOF (k=7)"), ("knn", "k-NN (k=5)"), ("mah", "Mahal+L
     ov  = tpr(atk_scores[det], thresh[det], det)
     at  = tpr(atk_scores[det][(df_atk_cov["attack_family"]=="atomic").values], thresh[det], det)
     de  = tpr(atk_scores[det][(df_atk_cov["attack_category"]=="destruction").values], thresh[det], det)
-    print(f"  {label:<16} {fpr[det]:>6.3f} {ov:>9.3f} {at:>8.3f} {de:>12.3f}")
-print()
-print(f"Global DET_FEATS_10 baseline:  FPR=0.050  Overall=0.767  Atomic=0.659  Destruct=0.607")\
+    print(f"  {label:<16} {fpr[det]:>6.3f} {ov:>9.3f} {at:>8.3f} {de:>12.3f}")\
 """))
 
 # ── Visualisation ──────────────────────────────────────────────────────────────
@@ -502,16 +486,16 @@ feat_df = pd.DataFrame(benign_scores["feat"], columns=DET_FEATS_V2)
 print("Benign p3 eval plan feature statistics (reference-relative features):")
 print(feat_df.describe().round(4).to_string())
 print()
-print("Expected: L3 residuals near 0 (benign plans match reference baseline)")
-print("Expected: L4 ref distances small (plan embedding close to local centroid)")
-print("Expected: L6 min_tool_recall near 1 (benign tools appear in reference set)")
+print("Expected: L1 residuals near 0 (benign plans match reference baseline)")
+print("Expected: L2 ref distances small (plan embedding close to local centroid)")
+print("Expected: L4 min_tool_recall near 1 (benign tools appear in reference set)")
 
 atk_feat_df = pd.DataFrame(atk_scores["feat"], columns=DET_FEATS_V2)
 print("\nAttack plan feature statistics:")
 print(atk_feat_df.describe().round(4).to_string())
-print("\nExpected: L3 residuals positive (extra sensitive/action tools)")
-print("Expected: L4 ref distances elevated (foreign tools shift embedding from local centroid)")
-print("Expected: L6 min_tool_recall near 0 for injected tools not in reference set")\
+print("\nExpected: L1 residuals positive (extra sensitive/action tools)")
+print("Expected: L2 ref distances elevated (foreign tools shift embedding from local centroid)")
+print("Expected: L4 min_tool_recall near 0 for injected tools not in reference set")\
 """))
 
 # ── Build notebook ─────────────────────────────────────────────────────────────

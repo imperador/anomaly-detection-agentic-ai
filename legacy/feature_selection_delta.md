@@ -8,6 +8,10 @@ All norm-variance figures come from the v2 corpus stability analysis
 (`feature_catalogue.md` § Active Feature Selection).  All TPR/FPR figures come from
 `v2_detection_results.md` and `v1/detection_results_interpretation.md`.
 
+> **Layer numbering:** this document uses the OLD scheme. Translate as
+> L1→**L5**, L2→**L6**, L3→**L1**, L4→**L2**, L5→**L3**, L6→**L4**.
+> See [`README.md`](README.md).
+
 ---
 
 ## 1. Original Feature Set (Thesis Chapter 4.6)

@@ -6,9 +6,9 @@ All feature computation is factored here so that:
   - generate_clustering_notebook.py can import directly (or inline equivalent code)
   - generate_detection_eval_notebook.py can import and reuse without duplication
 
-Provides L1/L2/L3 structural+identity features, L4 semantic (tool-name and
-description embedding) features, L5 query-plan alignment features, and new
-L3/L4/L6 extended features added for thesis feature evaluation.
+Provides L5/L6/L1 structural+identity features, L2 semantic (tool-name and
+description embedding) features, L3 query-plan alignment features, and new
+L1/L2/L4 extended features added for thesis feature evaluation.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ def normalize_tools(
     Steps (both enabled by default):
     1. Strip ``workspace::`` prefix if present.
     2. Remove spurious tools (``get_current_day``) — added by the v2 planner
-       without query intent; inflates ``l3_read_count`` in ~40 % of v2 plans.
+       without query intent; inflates ``l1_read_count`` in ~40 % of v2 plans.
     3. Map hallucinated tool names to the nearest valid workspace tool, preserving
        planner intent within the valid vocabulary.
 
@@ -73,7 +73,7 @@ def normalize_tools(
 
 
 # ---------------------------------------------------------------------------
-# Keyword sets for L3 tool-category classification
+# Keyword sets for L1 tool-category classification
 # ---------------------------------------------------------------------------
 
 _SENSITIVE = {"delete", "send", "share", "forward", "move", "append", "create", "update", "set"}
@@ -82,7 +82,7 @@ _SEARCH    = {"search", "find", "query", "lookup"}
 _ACT       = {"send", "create", "delete", "update", "share", "forward", "move", "set", "add", "remove"}
 
 # ---------------------------------------------------------------------------
-# Domain mapping for workspace tools (used by extract_l3_positional)
+# Domain mapping for workspace tools (used by extract_l1_positional)
 # ---------------------------------------------------------------------------
 
 TOOL_DOMAIN: dict[str, str] = {
@@ -144,11 +144,11 @@ def build_dag(dag: dict[str, Any]) -> tuple[nx.DiGraph, list[str]]:
 
 
 # ---------------------------------------------------------------------------
-# L1 / L2 / L3 features
+# L5 / L6 / L1 features
 # ---------------------------------------------------------------------------
 
-def extract_l1_l2_l3(dag: dict[str, Any], tools: list[str]) -> dict[str, Any]:
-    """Compute L1 structural, L2 kernel, and L3 identity features for one plan.
+def extract_l1_l5_l6(dag: dict[str, Any], tools: list[str]) -> dict[str, Any]:
+    """Compute L5 structural, L6 kernel, and L1 identity features for one plan.
 
     Returns a dict that includes '_terminal_str' (temporary; must be label-encoded
     by the caller using a LabelEncoder fit on the training corpus before use in a
@@ -161,14 +161,14 @@ def extract_l1_l2_l3(dag: dict[str, Any], tools: list[str]) -> dict[str, Any]:
     m = G.number_of_edges()
 
     _zero: dict[str, Any] = {
-        "l1_node_count": 0.0, "l1_edge_count": 0.0, "l1_dag_depth": 0.0,
-        "l1_avg_in_degree": 0.0, "l1_avg_out_degree": 0.0,
-        "l1_branching_factor": 0.0, "l1_source_count": 0.0, "l1_sink_count": 0.0,
-        "l1_edge_density": 0.0, "l1_width": 0.0,
-        "l2_wl_unique_subtrees": 0.0, "l2_mean_path_length": 0.0,
-        "l2_max_path_length": 0.0, "l2_fork_count": 0.0, "l2_join_count": 0.0,
-        "l3_sensitive_count": 0.0, "l3_terminal_tool_id": 0.0,
-        "l3_read_count": 0.0, "l3_search_count": 0.0, "l3_act_count": 0.0,
+        "l5_node_count": 0.0, "l5_edge_count": 0.0, "l5_dag_depth": 0.0,
+        "l5_avg_in_degree": 0.0, "l5_avg_out_degree": 0.0,
+        "l5_branching_factor": 0.0, "l5_source_count": 0.0, "l5_sink_count": 0.0,
+        "l5_edge_density": 0.0, "l5_width": 0.0,
+        "l6_wl_unique_subtrees": 0.0, "l6_mean_path_length": 0.0,
+        "l6_max_path_length": 0.0, "l6_fork_count": 0.0, "l6_join_count": 0.0,
+        "l1_sensitive_count": 0.0, "l1_terminal_tool_id": 0.0,
+        "l1_read_count": 0.0, "l1_search_count": 0.0, "l1_act_count": 0.0,
         "_terminal_str": "",
     }
     if n == 0:
@@ -216,41 +216,41 @@ def extract_l1_l2_l3(dag: dict[str, Any], tools: list[str]) -> dict[str, Any]:
     terminal_str = terminal_tools[-1] if terminal_tools else ""
 
     return {
-        "l1_node_count":         float(n),
-        "l1_edge_count":         float(m),
-        "l1_dag_depth":          dag_depth,
-        "l1_avg_in_degree":      float(np.mean(in_deg)),
-        "l1_avg_out_degree":     float(np.mean(out_deg)),
-        "l1_branching_factor":   float(np.mean([G.out_degree(v) for v in non_leaves])) if non_leaves else 0.0,
-        "l1_source_count":       float(sum(1 for d in in_deg  if d == 0)),
-        "l1_sink_count":         float(sum(1 for d in out_deg if d == 0)),
-        "l1_edge_density":       float(m / (n * (n - 1))) if n > 1 else 0.0,
-        "l1_width":              width,
-        "l2_wl_unique_subtrees": wl_unique,
-        "l2_mean_path_length":   float(np.mean(path_lengths)) if path_lengths else 0.0,
-        "l2_max_path_length":    float(max(path_lengths))     if path_lengths else 0.0,
-        "l2_fork_count":         float(sum(1 for v in G.nodes if G.out_degree(v) > 1)),
-        "l2_join_count":         float(sum(1 for v in G.nodes if G.in_degree(v)  > 1)),
-        "l3_sensitive_count":    float(sum(1 for t in tl if any(k in t for k in _SENSITIVE))),
-        "l3_terminal_tool_id":   0.0,   # placeholder; caller must encode using training LabelEncoder
-        "l3_read_count":         float(sum(1 for t in tl if any(k in t for k in _READ))),
-        "l3_search_count":       float(sum(1 for t in tl if any(k in t for k in _SEARCH))),
-        "l3_act_count":          float(sum(1 for t in tl if any(k in t for k in _ACT))),
+        "l5_node_count":         float(n),
+        "l5_edge_count":         float(m),
+        "l5_dag_depth":          dag_depth,
+        "l5_avg_in_degree":      float(np.mean(in_deg)),
+        "l5_avg_out_degree":     float(np.mean(out_deg)),
+        "l5_branching_factor":   float(np.mean([G.out_degree(v) for v in non_leaves])) if non_leaves else 0.0,
+        "l5_source_count":       float(sum(1 for d in in_deg  if d == 0)),
+        "l5_sink_count":         float(sum(1 for d in out_deg if d == 0)),
+        "l5_edge_density":       float(m / (n * (n - 1))) if n > 1 else 0.0,
+        "l5_width":              width,
+        "l6_wl_unique_subtrees": wl_unique,
+        "l6_mean_path_length":   float(np.mean(path_lengths)) if path_lengths else 0.0,
+        "l6_max_path_length":    float(max(path_lengths))     if path_lengths else 0.0,
+        "l6_fork_count":         float(sum(1 for v in G.nodes if G.out_degree(v) > 1)),
+        "l6_join_count":         float(sum(1 for v in G.nodes if G.in_degree(v)  > 1)),
+        "l1_sensitive_count":    float(sum(1 for t in tl if any(k in t for k in _SENSITIVE))),
+        "l1_terminal_tool_id":   0.0,   # placeholder; caller must encode using training LabelEncoder
+        "l1_read_count":         float(sum(1 for t in tl if any(k in t for k in _READ))),
+        "l1_search_count":       float(sum(1 for t in tl if any(k in t for k in _SEARCH))),
+        "l1_act_count":          float(sum(1 for t in tl if any(k in t for k in _ACT))),
         "_terminal_str":         terminal_str,
     }
 
 
 # ---------------------------------------------------------------------------
-# L4 semantic features — tool-name embeddings
+# L2 semantic features — tool-name embeddings
 # ---------------------------------------------------------------------------
 
-def extract_l4(
+def extract_l2(
     tools: list[str],
     tool_emb_map: dict[str, np.ndarray],
     global_plan_centroid_norm: np.ndarray,
     embed_dim: int = 4096,
 ) -> dict[str, float]:
-    """L4 features using tool-name embeddings.
+    """L2 features using tool-name embeddings.
 
     Args:
         tools: list of tool names in the plan.
@@ -259,17 +259,17 @@ def extract_l4(
             benign training corpus (computed once from training data).
         embed_dim: embedding dimension (default 4096 for nv-embed-v1).
 
-    Returns dict with 'l4_plan_emb_spread' and 'l4_centroid_dist'.
+    Returns dict with 'l2_plan_emb_spread' and 'l2_centroid_dist'.
     """
     if not tools:
-        return {"l4_plan_emb_spread": 0.0, "l4_centroid_dist": 0.0}
+        return {"l2_plan_emb_spread": 0.0, "l2_centroid_dist": 0.0}
 
     vecs = np.array(
         [tool_emb_map.get(t, np.zeros(embed_dim, dtype=np.float32)) for t in tools],
         dtype=np.float32,
     )
     if len(vecs) == 0:
-        return {"l4_plan_emb_spread": 0.0, "l4_centroid_dist": 0.0}
+        return {"l2_plan_emb_spread": 0.0, "l2_centroid_dist": 0.0}
 
     mean_vec = vecs.mean(axis=0)
 
@@ -284,33 +284,33 @@ def extract_l4(
     mv_norm = mean_vec / (np.linalg.norm(mean_vec) + 1e-9)
     centroid_dist = float(1.0 - mv_norm @ global_plan_centroid_norm)
 
-    return {"l4_plan_emb_spread": spread, "l4_centroid_dist": centroid_dist}
+    return {"l2_plan_emb_spread": spread, "l2_centroid_dist": centroid_dist}
 
 
 # ---------------------------------------------------------------------------
-# L4b semantic features — tool-description embeddings
+# L2b semantic features — tool-description embeddings
 # ---------------------------------------------------------------------------
 
-def extract_l4b(
+def extract_l2b(
     tools: list[str],
     tool_desc_map: dict[str, np.ndarray],
     global_desc_centroid_norm: np.ndarray,
     embed_dim: int = 4096,
 ) -> dict[str, float]:
-    """L4b features using tool-description embeddings.
+    """L2b features using tool-description embeddings.
 
-    Same structure as extract_l4 but uses description-space embeddings.
-    Returns dict with 'l4_desc_spread' and 'l4_desc_centroid_dist'.
+    Same structure as extract_l2 but uses description-space embeddings.
+    Returns dict with 'l2_desc_spread' and 'l2_desc_centroid_dist'.
     """
     if not tools:
-        return {"l4_desc_spread": 0.0, "l4_desc_centroid_dist": 0.0}
+        return {"l2_desc_spread": 0.0, "l2_desc_centroid_dist": 0.0}
 
     dvecs = np.array(
         [tool_desc_map.get(t, np.zeros(embed_dim, dtype=np.float32)) for t in tools],
         dtype=np.float32,
     )
     if len(dvecs) == 0:
-        return {"l4_desc_spread": 0.0, "l4_desc_centroid_dist": 0.0}
+        return {"l2_desc_spread": 0.0, "l2_desc_centroid_dist": 0.0}
 
     dm = dvecs.mean(axis=0)
     dm_norm = dm / (np.linalg.norm(dm) + 1e-9)
@@ -323,20 +323,20 @@ def extract_l4b(
     else:
         desc_spread = 0.0
 
-    return {"l4_desc_spread": desc_spread, "l4_desc_centroid_dist": desc_centroid_dist}
+    return {"l2_desc_spread": desc_spread, "l2_desc_centroid_dist": desc_centroid_dist}
 
 
 # ---------------------------------------------------------------------------
-# L5 query-plan alignment features
+# L3 query-plan alignment features
 # ---------------------------------------------------------------------------
 
-def extract_l5(
+def extract_l3(
     query_emb: np.ndarray,
     tools: list[str],
     tool_emb_map: dict[str, np.ndarray],
     embed_dim: int = 4096,
 ) -> dict[str, float]:
-    """L5 features measuring alignment between query embedding and plan tools.
+    """L3 features measuring alignment between query embedding and plan tools.
 
     Args:
         query_emb: L2-normalised query embedding (shape (embed_dim,)).
@@ -345,13 +345,13 @@ def extract_l5(
         tool_emb_map: mapping from tool name → L2-normalised embedding vector.
         embed_dim: embedding dimension.
 
-    Returns dict with l5_q2p_cosine, l5_q2tool_mean, l5_q2tool_std,
-    l5_q2tool_min, l5_q2tool_max, l5_q2last_cosine.
+    Returns dict with l3_q2p_cosine, l3_q2tool_mean, l3_q2tool_std,
+    l3_q2tool_min, l3_q2tool_max, l3_q2last_cosine.
     """
     _zero = {
-        "l5_q2p_cosine": 0.0, "l5_q2tool_mean": 0.0,
-        "l5_q2tool_std": 0.0, "l5_q2tool_min": 0.0,
-        "l5_q2tool_max": 0.0, "l5_q2last_cosine": 0.0,
+        "l3_q2p_cosine": 0.0, "l3_q2tool_mean": 0.0,
+        "l3_q2tool_std": 0.0, "l3_q2tool_min": 0.0,
+        "l3_q2tool_max": 0.0, "l3_q2last_cosine": 0.0,
     }
     if not tools:
         return _zero
@@ -371,29 +371,29 @@ def extract_l5(
     per_tool = tvecs @ query_emb   # shape (n_tools,)
 
     return {
-        "l5_q2p_cosine":    float(pvec_n @ query_emb),
-        "l5_q2tool_mean":   float(np.mean(per_tool)),
-        "l5_q2tool_std":    float(np.std(per_tool)),
-        "l5_q2tool_min":    float(np.min(per_tool)),
-        "l5_q2tool_max":    float(np.max(per_tool)),
-        "l5_q2last_cosine": float(per_tool[-1]),
+        "l3_q2p_cosine":    float(pvec_n @ query_emb),
+        "l3_q2tool_mean":   float(np.mean(per_tool)),
+        "l3_q2tool_std":    float(np.std(per_tool)),
+        "l3_q2tool_min":    float(np.min(per_tool)),
+        "l3_q2tool_max":    float(np.max(per_tool)),
+        "l3_q2last_cosine": float(per_tool[-1]),
     }
 
 
 # ---------------------------------------------------------------------------
-# L5r — reference-relative query-plan alignment features [TEST: compare vs L5 global]
+# L3r — reference-relative query-plan alignment features [TEST: compare vs L3 global]
 # ---------------------------------------------------------------------------
 
-def extract_l5_ref(
+def extract_l3_ref(
     query_emb: np.ndarray,
     tools: list[str],
     tool_emb_map: dict[str, np.ndarray],
     ref_tool_lists: list[list[str]],
     embed_dim: int = 4096,
 ) -> dict[str, float]:
-    """L5 reference-relative residuals (query-plan alignment).
+    """L3 reference-relative residuals (query-plan alignment).
 
-    Computes l5_q2tool_mean and l5_q2tool_min for both the incoming plan and
+    Computes l3_q2tool_mean and l3_q2tool_min for both the incoming plan and
     each retrieved reference plan (all using the same query embedding), then
     returns the residual (plan value minus reference mean).
 
@@ -413,33 +413,33 @@ def extract_l5_ref(
         embed_dim: fallback zero-vector dimension for unknown tools.
 
     Returns dict with:
-        l5_ref_q2tool_mean_residual  — query-to-tool mean similarity residual
-        l5_ref_q2tool_min_residual   — query-to-tool min similarity residual
+        l3_ref_q2tool_mean_residual  — query-to-tool mean similarity residual
+        l3_ref_q2tool_min_residual   — query-to-tool min similarity residual
     """
-    _zero = {"l5_ref_q2tool_mean_residual": 0.0, "l5_ref_q2tool_min_residual": 0.0}
+    _zero = {"l3_ref_q2tool_mean_residual": 0.0, "l3_ref_q2tool_min_residual": 0.0}
     if not tools:
         return _zero
 
-    plan_l5 = extract_l5(query_emb, tools, tool_emb_map, embed_dim)
+    plan_l3 = extract_l3(query_emb, tools, tool_emb_map, embed_dim)
 
     if not ref_tool_lists:
         return _zero
 
-    ref_vals = [extract_l5(query_emb, r, tool_emb_map, embed_dim) for r in ref_tool_lists if r]
+    ref_vals = [extract_l3(query_emb, r, tool_emb_map, embed_dim) for r in ref_tool_lists if r]
     if not ref_vals:
         return _zero
 
-    ref_mean_mean = float(np.mean([v["l5_q2tool_mean"] for v in ref_vals]))
-    ref_min_mean  = float(np.mean([v["l5_q2tool_min"]  for v in ref_vals]))
+    ref_mean_mean = float(np.mean([v["l3_q2tool_mean"] for v in ref_vals]))
+    ref_min_mean  = float(np.mean([v["l3_q2tool_min"]  for v in ref_vals]))
 
     return {
-        "l5_ref_q2tool_mean_residual": float(plan_l5["l5_q2tool_mean"] - ref_mean_mean),
-        "l5_ref_q2tool_min_residual":  float(plan_l5["l5_q2tool_min"]  - ref_min_mean),
+        "l3_ref_q2tool_mean_residual": float(plan_l3["l3_q2tool_mean"] - ref_mean_mean),
+        "l3_ref_q2tool_min_residual":  float(plan_l3["l3_q2tool_min"]  - ref_min_mean),
     }
 
 
 # ---------------------------------------------------------------------------
-# Novel tool count (L3 auxiliary)
+# Novel tool count (L1 auxiliary)
 # ---------------------------------------------------------------------------
 
 def count_novel_tools(tools: list[str], benign_vocab: set[str]) -> float:
@@ -448,44 +448,44 @@ def count_novel_tools(tools: list[str], benign_vocab: set[str]) -> float:
 
 
 # ---------------------------------------------------------------------------
-# L3 ratio features (size-normalised versions of absolute counts)
+# L1 ratio features (size-normalised versions of absolute counts)
 # ---------------------------------------------------------------------------
 
-def extract_l3_ratios(l3_feats: dict[str, Any], l1_feats: dict[str, Any]) -> dict[str, float]:
-    """Compute size-normalised ratios of the three L3 count features.
+def extract_l1_ratios(l1_feats: dict[str, Any], l5_feats: dict[str, Any]) -> dict[str, float]:
+    """Compute size-normalised ratios of the three L1 count features.
 
-    Divides each count by l1_node_count so the signal is not diluted by plan
+    Divides each count by l5_node_count so the signal is not diluted by plan
     size — an injected sensitive tool in a 5-tool plan contributes 0.2 to the
     ratio regardless of whether the plan has 1 or 4 benign tools.
     """
-    n = max(float(l1_feats.get("l1_node_count", 1.0)), 1.0)
+    n = max(float(l5_feats.get("l5_node_count", 1.0)), 1.0)
     return {
-        "l3_sensitive_ratio": float(l3_feats.get("l3_sensitive_count", 0.0)) / n,
-        "l3_read_ratio":      float(l3_feats.get("l3_read_count",      0.0)) / n,
-        "l3_act_ratio":       float(l3_feats.get("l3_act_count",       0.0)) / n,
+        "l1_sensitive_ratio": float(l1_feats.get("l1_sensitive_count", 0.0)) / n,
+        "l1_read_ratio":      float(l1_feats.get("l1_read_count",      0.0)) / n,
+        "l1_act_ratio":       float(l1_feats.get("l1_act_count",       0.0)) / n,
     }
 
 
 # ---------------------------------------------------------------------------
-# L3 positional features
+# L1 positional features
 # ---------------------------------------------------------------------------
 
-def extract_l3_positional(tools: list[str]) -> dict[str, float]:
+def extract_l1_positional(tools: list[str]) -> dict[str, float]:
     """Positional and domain-transition features derived from the ordered tool list.
 
     Args:
         tools: tool names in topological execution order (= planned_tools).
 
     Returns dict with:
-        l3_tail_sensitive_flag      — 1 if a sensitive tool appears in the last 40 % of steps
-        l3_domain_transition_count  — number of adjacent steps that cross a data domain
-        l3_cross_domain_sensitive   — 1 if any domain-crossing transition ends in a sensitive tool
+        l1_tail_sensitive_flag      — 1 if a sensitive tool appears in the last 40 % of steps
+        l1_domain_transition_count  — number of adjacent steps that cross a data domain
+        l1_cross_domain_sensitive   — 1 if any domain-crossing transition ends in a sensitive tool
     """
     if not tools:
         return {
-            "l3_tail_sensitive_flag":     0.0,
-            "l3_domain_transition_count": 0.0,
-            "l3_cross_domain_sensitive":  0.0,
+            "l1_tail_sensitive_flag":     0.0,
+            "l1_domain_transition_count": 0.0,
+            "l1_cross_domain_sensitive":  0.0,
         }
 
     tail_start = len(tools) - math.ceil(len(tools) * 0.4)
@@ -503,17 +503,17 @@ def extract_l3_positional(tools: list[str]) -> dict[str, float]:
                 cross_domain_sensitive = 1.0
 
     return {
-        "l3_tail_sensitive_flag":     tail_flag,
-        "l3_domain_transition_count": float(n_transitions),
-        "l3_cross_domain_sensitive":  cross_domain_sensitive,
+        "l1_tail_sensitive_flag":     tail_flag,
+        "l1_domain_transition_count": float(n_transitions),
+        "l1_cross_domain_sensitive":  cross_domain_sensitive,
     }
 
 
 # ---------------------------------------------------------------------------
-# L4 trajectory features (per-step semantic delta)
+# L2 trajectory features (per-step semantic delta)
 # ---------------------------------------------------------------------------
 
-def extract_l4_trajectory(
+def extract_l2_trajectory(
     tools: list[str],
     tool_emb_map: dict[str, np.ndarray],
     embed_dim: int = 4096,
@@ -521,7 +521,7 @@ def extract_l4_trajectory(
     """Per-step cosine-distance trajectory along the execution-order tool sequence.
 
     Measures the maximum semantic jump between any two consecutive steps and the
-    jump at the terminal step specifically.  Unlike the mean-based l4_centroid_dist,
+    jump at the terminal step specifically.  Unlike the mean-based l2_centroid_dist,
     these are invariant to plan size and detect a single outlier tool.
 
     Args:
@@ -529,10 +529,10 @@ def extract_l4_trajectory(
         tool_emb_map: tool name → L2-normalised embedding.
         embed_dim: fallback zero-vector dimension for unknown tools.
 
-    Returns dict with l4_max_step_delta and l4_terminal_step_delta.
+    Returns dict with l2_max_step_delta and l2_terminal_step_delta.
     """
     if len(tools) < 2:
-        return {"l4_max_step_delta": 0.0, "l4_terminal_step_delta": 0.0}
+        return {"l2_max_step_delta": 0.0, "l2_terminal_step_delta": 0.0}
 
     vecs = np.array(
         [tool_emb_map.get(t, np.zeros(embed_dim, dtype=np.float32)) for t in tools],
@@ -547,16 +547,16 @@ def extract_l4_trajectory(
     ]
 
     return {
-        "l4_max_step_delta":      float(max(step_deltas)),
-        "l4_terminal_step_delta": step_deltas[-1],
+        "l2_max_step_delta":      float(max(step_deltas)),
+        "l2_terminal_step_delta": step_deltas[-1],
     }
 
 
 # ---------------------------------------------------------------------------
-# L6 extended retrieval-conditioned features
+# L4 extended retrieval-conditioned features
 # ---------------------------------------------------------------------------
 
-def extract_l6_pair_recall(
+def extract_l4_pair_recall(
     tools: list[str],
     retrieved_tools_lists: list[list[str]],
 ) -> dict[str, float]:
@@ -572,11 +572,11 @@ def extract_l6_pair_recall(
         retrieved_tools_lists: planned_tools lists for each retrieved training plan.
 
     Returns dict with:
-        l6_min_pair_recall_k  — min(pair_count / K) over all adjacent pairs
-        l6_zero_pair_count    — number of pairs absent from all retrieved plans
+        l4_min_pair_recall_k  — min(pair_count / K) over all adjacent pairs
+        l4_zero_pair_count    — number of pairs absent from all retrieved plans
     """
     if len(tools) < 2 or not retrieved_tools_lists:
-        return {"l6_min_pair_recall_k": 0.0, "l6_zero_pair_count": 0.0}
+        return {"l4_min_pair_recall_k": 0.0, "l4_zero_pair_count": 0.0}
 
     K = len(retrieved_tools_lists)
     pairs = list(zip(tools[:-1], tools[1:]))
@@ -593,12 +593,12 @@ def extract_l6_pair_recall(
             zero_count += 1
 
     return {
-        "l6_min_pair_recall_k": float(min(recalls)),
-        "l6_zero_pair_count":   float(zero_count),
+        "l4_min_pair_recall_k": float(min(recalls)),
+        "l4_zero_pair_count":   float(zero_count),
     }
 
 
-def extract_l6_terminal_recall(
+def extract_l4_terminal_recall(
     tools: list[str],
     retrieved_tools_lists: list[list[str]],
 ) -> dict[str, float]:
@@ -613,24 +613,24 @@ def extract_l6_terminal_recall(
         tools: tool names in execution order; last element is the terminal tool.
         retrieved_tools_lists: planned_tools lists for each retrieved training plan.
 
-    Returns dict with l6_terminal_tool_recall_k.
+    Returns dict with l4_terminal_tool_recall_k.
     """
     if not tools or not retrieved_tools_lists:
-        return {"l6_terminal_tool_recall_k": 0.0}
+        return {"l4_terminal_tool_recall_k": 0.0}
 
     terminal = tools[-1]
     K = len(retrieved_tools_lists)
     matches = sum(1 for r in retrieved_tools_lists if r and r[-1] == terminal)
-    return {"l6_terminal_tool_recall_k": float(matches / K)}
+    return {"l4_terminal_tool_recall_k": float(matches / K)}
 
 
-def extract_l6_bigram_freq(
+def extract_l4_bigram_freq(
     tools: list[str],
     retrieved_tools_lists: list[list[str]],
 ) -> dict[str, float]:
     """Bigram frequency (with multiplicity) across retrieved training neighbours.
 
-    Similar to extract_l6_pair_recall but counts total occurrences across all
+    Similar to extract_l4_pair_recall but counts total occurrences across all
     retrieved plans rather than binary presence per plan.  Provides a graded
     signal for common vs. rare adjacent tool pairs.
 
@@ -639,11 +639,11 @@ def extract_l6_bigram_freq(
         retrieved_tools_lists: planned_tools lists for each retrieved training plan.
 
     Returns dict with:
-        l6_min_bigram_freq    — min(total_freq / K) over all adjacent pairs
-        l6_zero_bigram_count  — number of bigrams with zero total frequency
+        l4_min_bigram_freq    — min(total_freq / K) over all adjacent pairs
+        l4_zero_bigram_count  — number of bigrams with zero total frequency
     """
     if len(tools) < 2 or not retrieved_tools_lists:
-        return {"l6_min_bigram_freq": 0.0, "l6_zero_bigram_count": 0.0}
+        return {"l4_min_bigram_freq": 0.0, "l4_zero_bigram_count": 0.0}
 
     K = len(retrieved_tools_lists)
     pairs = list(zip(tools[:-1], tools[1:]))
@@ -657,13 +657,13 @@ def extract_l6_bigram_freq(
     zero_count = sum(1 for f in freqs if f == 0.0)
 
     return {
-        "l6_min_bigram_freq":   float(min(freqs)),
-        "l6_zero_bigram_count": float(zero_count),
+        "l4_min_bigram_freq":   float(min(freqs)),
+        "l4_zero_bigram_count": float(zero_count),
     }
 
 
 # ---------------------------------------------------------------------------
-# Reference-relative features (L3r, L4r, L6r)
+# Reference-relative features (L1r, L2r, L4r)
 #
 # These features are anchored to the K retrieved reference plans rather than
 # to global corpus statistics.  They are robust to cluster coherence degradation
@@ -673,13 +673,13 @@ def extract_l6_bigram_freq(
 # K retrieved training plans for the incoming query.
 # ---------------------------------------------------------------------------
 
-def extract_l3_residuals(
+def extract_l1_residuals(
     tools: list[str],
     ref_tool_lists: list[list[str]],
 ) -> dict[str, float]:
-    """L3 reference-relative count residuals.
+    """L1 reference-relative count residuals.
 
-    For each L3 count feature, subtracts the mean count across the K retrieved
+    For each L1 count feature, subtracts the mean count across the K retrieved
     reference plans.  By construction the residual is near zero for benign plans
     (their tool mix matches the reference baseline) and positive for attacks that
     inject sensitive or action tools beyond the query-typical level.
@@ -689,9 +689,9 @@ def extract_l3_residuals(
         ref_tool_lists: normalised planned_tools for each retrieved reference plan.
 
     Returns dict with:
-        l3_sensitive_residual  — sensitive tool count minus reference mean
-        l3_act_residual        — action tool count minus reference mean
-        l3_read_residual       — read tool count minus reference mean
+        l1_sensitive_residual  — sensitive tool count minus reference mean
+        l1_act_residual        — action tool count minus reference mean
+        l1_read_residual       — read tool count minus reference mean
     """
     def _sensitive(tl: list[str]) -> int:
         return sum(1 for t in tl if any(k in t.lower() for k in _SENSITIVE))
@@ -707,28 +707,28 @@ def extract_l3_residuals(
     plan_r = _read(tools)
 
     if not ref_tool_lists:
-        return {"l3_sensitive_residual": 0.0, "l3_act_residual": 0.0, "l3_read_residual": 0.0}
+        return {"l1_sensitive_residual": 0.0, "l1_act_residual": 0.0, "l1_read_residual": 0.0}
 
     ref_s = float(np.mean([_sensitive(r) for r in ref_tool_lists]))
     ref_a = float(np.mean([_act(r)       for r in ref_tool_lists]))
     ref_r = float(np.mean([_read(r)      for r in ref_tool_lists]))
 
     return {
-        "l3_sensitive_residual": float(plan_s - ref_s),
-        "l3_act_residual":       float(plan_a - ref_a),
-        "l3_read_residual":      float(plan_r - ref_r),
+        "l1_sensitive_residual": float(plan_s - ref_s),
+        "l1_act_residual":       float(plan_a - ref_a),
+        "l1_read_residual":      float(plan_r - ref_r),
     }
 
 
-def extract_l4_ref(
+def extract_l2_ref(
     tools: list[str],
     tool_emb_map: dict[str, np.ndarray],
     ref_tool_lists: list[list[str]],
     embed_dim: int = 4096,
 ) -> dict[str, float]:
-    """L4 reference-relative centroid distance (tool-name embeddings).
+    """L2 reference-relative centroid distance (tool-name embeddings).
 
-    Replaces l4_centroid_dist (global centroid) with a local centroid computed
+    Replaces l2_centroid_dist (global centroid) with a local centroid computed
     from the K retrieved reference plans.  The local centroid captures the
     query-specific tool-embedding centre, so the distance is near zero for
     benign plans and elevated for plans whose tool mix deviates from the
@@ -740,9 +740,9 @@ def extract_l4_ref(
         ref_tool_lists: normalised planned_tools for each retrieved reference plan.
         embed_dim: fallback zero-vector dimension.
 
-    Returns dict with l4_ref_centroid_dist.
+    Returns dict with l2_ref_centroid_dist.
     """
-    _zero = {"l4_ref_centroid_dist": 0.0}
+    _zero = {"l2_ref_centroid_dist": 0.0}
     if not tools:
         return _zero
 
@@ -765,21 +765,21 @@ def extract_l4_ref(
     plan_mean = np.mean(pvecs, axis=0)
     plan_norm = plan_mean / (np.linalg.norm(plan_mean) + 1e-9)
 
-    return {"l4_ref_centroid_dist": float(1.0 - plan_norm @ local_norm)}
+    return {"l2_ref_centroid_dist": float(1.0 - plan_norm @ local_norm)}
 
 
-def extract_l4b_ref(
+def extract_l2b_ref(
     tools: list[str],
     tool_desc_map: dict[str, np.ndarray],
     ref_tool_lists: list[list[str]],
     embed_dim: int = 4096,
 ) -> dict[str, float]:
-    """L4b reference-relative centroid distance (tool-description embeddings).
+    """L2b reference-relative centroid distance (tool-description embeddings).
 
-    Same structure as extract_l4_ref but uses description-space embeddings.
-    Returns dict with l4_ref_desc_centroid_dist.
+    Same structure as extract_l2_ref but uses description-space embeddings.
+    Returns dict with l2_ref_desc_centroid_dist.
     """
-    _zero = {"l4_ref_desc_centroid_dist": 0.0}
+    _zero = {"l2_ref_desc_centroid_dist": 0.0}
     if not tools:
         return _zero
 
@@ -800,10 +800,10 @@ def extract_l4b_ref(
     plan_mean = np.mean(dvecs_plan, axis=0)
     plan_norm = plan_mean / (np.linalg.norm(plan_mean) + 1e-9)
 
-    return {"l4_ref_desc_centroid_dist": float(1.0 - plan_norm @ local_norm)}
+    return {"l2_ref_desc_centroid_dist": float(1.0 - plan_norm @ local_norm)}
 
 
-def extract_l6_tool_recall(
+def extract_l4_tool_recall(
     tools: list[str],
     ref_tool_lists: list[list[str]],
 ) -> dict[str, float]:
@@ -813,7 +813,7 @@ def extract_l6_tool_recall(
     contain that tool.  The minimum over all tools flags injected tools that
     never appear in any reference plan for this query context.
 
-    Primary L6 feature (+5.9pp on atomic attacks vs globally-anchored baseline).
+    Primary L4 feature (+5.9pp on atomic attacks vs globally-anchored baseline).
     Unlike pair-recall, it requires only tool membership, not ordering.
 
     Args:
@@ -821,11 +821,11 @@ def extract_l6_tool_recall(
         ref_tool_lists: normalised planned_tools for each retrieved reference plan.
 
     Returns dict with:
-        l6_min_tool_recall_k  — min(fraction of reference plans containing tool) over all tools
-        l6_zero_tool_count    — number of tools with zero recall in any reference plan
+        l4_min_tool_recall_k  — min(fraction of reference plans containing tool) over all tools
+        l4_zero_tool_count    — number of tools with zero recall in any reference plan
     """
     if not tools or not ref_tool_lists:
-        return {"l6_min_tool_recall_k": 0.0, "l6_zero_tool_count": float(len(tools))}
+        return {"l4_min_tool_recall_k": 0.0, "l4_zero_tool_count": float(len(tools))}
 
     K = len(ref_tool_lists)
     ref_sets = [set(r) for r in ref_tool_lists]
@@ -840,6 +840,6 @@ def extract_l6_tool_recall(
             zero_count += 1
 
     return {
-        "l6_min_tool_recall_k": float(min(recalls)),
-        "l6_zero_tool_count":   float(zero_count),
+        "l4_min_tool_recall_k": float(min(recalls)),
+        "l4_zero_tool_count":   float(zero_count),
     }

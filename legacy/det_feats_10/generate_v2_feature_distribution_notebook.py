@@ -1,6 +1,6 @@
 """Generate v2_feature_distribution.ipynb — feature space characterisation for benign plans.
 
-Extracts L3/L4/L5 features from passed plans, produces distribution plots,
+Extracts L1/L2/L3 features from passed plans, produces distribution plots,
 and builds a UMAP projection coloured by topology_class.
 
 Requires:
@@ -17,6 +17,18 @@ Run:
     python anomaly_detection/generate_v2_feature_distribution_notebook.py
 Then open v2_feature_distribution.ipynb.
 """
+
+# ============================================================================
+# RETIRED — superseded globally-anchored 10-feature detector (DET_FEATS_10).
+#
+# DO NOT RUN. DO NOT CITE ITS NUMBERS. The deployed detector uses the eight
+# reference-relative features (DET_FEATS_V2); see anomaly_detection/ and
+# release/model/detector.py. Scoring with the ten is what produced the wrong
+# novel-canonical result published as thesis Tables 5.26/5.27.
+#
+# The "Run:" paths in the docstring above are pre-move and no longer valid.
+# Context: legacy/det_feats_10/README.md, release/docs/CORRECTIONS.md §1.
+# ============================================================================
 
 import json
 from pathlib import Path
@@ -43,7 +55,7 @@ cells = []
 cells.append(md_cell("""\
 # V2 Dataset — Feature Distribution Analysis
 
-Characterises the L3/L4/L5 anomaly detection feature space for the benign plan corpus.
+Characterises the L1/L2/L3 anomaly detection feature space for the benign plan corpus.
 Answers two questions before detector training:
 
 1. **What do the feature distributions look like?** — Violin plots per topology.
@@ -72,7 +84,7 @@ load_dotenv(Path("../.env"))
 
 sys.path.insert(0, str(Path(".")))
 from feature_extraction import (
-    build_dag, extract_l1_l2_l3, extract_l4, extract_l4b, extract_l5,
+    build_dag, extract_l1_l5_l6, extract_l2, extract_l2b, extract_l3,
     count_novel_tools,
 )
 
@@ -90,11 +102,11 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 EMBEDDING_MODEL = "nvidia/nv-embed-v1"
 EMBED_DIM       = 4096
 
-# L3/L4/L5 features used by the detector
+# L1/L2/L3 features used by the detector
 DET_FEATS = [
-    "l3_sensitive_count", "l3_terminal_tool_id", "l3_read_count", "l3_act_count",
-    "l4_centroid_dist",   "l4_plan_emb_spread",  "l4_desc_centroid_dist",
-    "l5_q2tool_mean",     "l5_q2tool_min",       "l5_q2last_cosine",
+    "l1_sensitive_count", "l1_terminal_tool_id", "l1_read_count", "l1_act_count",
+    "l2_centroid_dist",   "l2_plan_emb_spread",  "l2_desc_centroid_dist",
+    "l3_q2tool_mean",     "l3_q2tool_min",       "l3_q2last_cosine",
 ]
 
 NVIDIA_NIM_API_KEY = __import__("os").environ.get("NVIDIA_NIM_API_KEY", "")
@@ -213,7 +225,7 @@ print(f"Query embeddings shape: {query_embs.shape}")\
 """))
 
 # ── Feature extraction ─────────────────────────────────────────────────────────
-cells.append(md_cell("## 3. Feature Extraction (L1–L5)"))
+cells.append(md_cell("## 3. Feature Extraction (L1–L3, L5–L6)"))
 
 cells.append(code_cell("""\
 _feat_cache = CACHE_DIR / "feat_all.pkl"
@@ -226,35 +238,35 @@ else:
     from sklearn.preprocessing import LabelEncoder
     terminal_le = LabelEncoder()
 
-    l123_rows, l4_rows, l4b_rows, l5_rows = [], [], [], []
+    l156_rows, l2_rows, l2b_rows, l3_rows = [], [], [], []
 
     for i, (_, row) in enumerate(analyse_df.iterrows()):
         tools = row["planned_tools"] or []
         dag   = row.get("dag") or {}
-        l123  = extract_l1_l2_l3(dag, tools)
-        l123_rows.append(l123)
-        l4_rows.append(extract_l4(tools, tool_emb_map, global_plan_centroid_norm))
-        l4b_rows.append(extract_l4b(tools, tool_desc_map, global_desc_centroid_norm))
-        l5_rows.append(extract_l5(query_embs[i], tools, tool_emb_map, EMBED_DIM))
+        l156  = extract_l1_l5_l6(dag, tools)
+        l156_rows.append(l156)
+        l2_rows.append(extract_l2(tools, tool_emb_map, global_plan_centroid_norm))
+        l2b_rows.append(extract_l2b(tools, tool_desc_map, global_desc_centroid_norm))
+        l3_rows.append(extract_l3(query_embs[i], tools, tool_emb_map, EMBED_DIM))
         if (i + 1) % 500 == 0:
             print(f"  {i + 1}/{len(analyse_df)} plans extracted ...")
 
     feat_df = pd.concat([
-        pd.DataFrame(l123_rows),
-        pd.DataFrame(l4_rows),
-        pd.DataFrame(l4b_rows),
-        pd.DataFrame(l5_rows),
+        pd.DataFrame(l156_rows),
+        pd.DataFrame(l2_rows),
+        pd.DataFrame(l2b_rows),
+        pd.DataFrame(l3_rows),
     ], axis=1)
 
     # Terminal tool encoding
     terminal_le.fit(feat_df["_terminal_str"].fillna("").tolist())
-    feat_df["l3_terminal_tool_id"] = [
+    feat_df["l1_terminal_tool_id"] = [
         int(terminal_le.transform([s])[0]) if s in terminal_le.classes_
         else len(terminal_le.classes_)
         for s in feat_df["_terminal_str"].fillna("")
     ]
     feat_df.drop(columns=["_terminal_str"], inplace=True, errors="ignore")
-    feat_df["l3_novel_count"] = [
+    feat_df["l1_novel_count"] = [
         count_novel_tools(row["planned_tools"] or [], benign_vocab)
         for _, row in analyse_df.iterrows()
     ]
@@ -297,7 +309,7 @@ for i, feat in enumerate(DET_FEATS):
 for j in range(n_feats, len(axes_flat)):
     axes_flat[j].set_visible(False)
 
-plt.suptitle("L3/L4/L5 feature distributions by topology (v2 plans)", y=1.01, fontsize=13)
+plt.suptitle("L1/L2/L3 feature distributions by topology (v2 plans)", y=1.01, fontsize=13)
 plt.tight_layout()
 plt.show()\
 """))
@@ -336,7 +348,7 @@ if HAS_UMAP:
         ax.scatter(umap_2d[mask, 0], umap_2d[mask, 1],
                    s=8, alpha=0.5, color=color, label=topo)
     ax.legend(fontsize=8, markerscale=2, bbox_to_anchor=(1.02, 1), loc="upper left")
-    ax.set_title("UMAP of L3+L4+L5 feature space (v2 plans, coloured by topology)")
+    ax.set_title("UMAP of L1+L2+L3 feature space (v2 plans, coloured by topology)")
     ax.set_xlabel("UMAP-1")
     ax.set_ylabel("UMAP-2")
     plt.tight_layout()

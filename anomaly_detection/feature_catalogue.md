@@ -14,34 +14,40 @@ The implemented detector uses **8 reference-relative features** selected by empi
 
 | Feature | Layer | Norm-var (v2) | Why kept |
 |---------|-------|:---:|---------|
-| `l3_sensitive_residual` | L3 | ~0.05 | Residual anchoring eliminates cross-cluster L3 variance; +1 per injected sensitive tool |
-| `l3_act_residual` | L3 | ~0.06 | Same; action tools are the primary injection vector |
-| `l4_ref_centroid_dist` | L4 | ~0.08 | Local centroid from K=20 reference adapts to query context; injected tools shift it |
-| `l4_ref_desc_centroid_dist` | L4 | ~0.09 | Description-space version reinforces L4 with a different embedding space |
-| `l5_ref_q2tool_mean_residual` | L5 | ~0.05 | Reference-relative: plan mean alignment minus K-reference mean; near zero for benign |
-| `l5_ref_q2tool_min_residual` | L5 | ~0.05 | Reference-relative: plan min alignment minus K-reference mean min; drops for injected tools |
-| `l6_min_tool_recall_k` | L6 | ~0.12 | **Strongest discriminator**: benign 0.62 vs attack 0.023; injected tools absent from reference |
-| `l6_zero_tool_count` | L6 | ~0.10 | Discrete count of tools wholly absent from all K reference plans (~2–3 for attacks, ~0 for benign) |
+| `l1_sensitive_residual` | L1 | ~0.05 | Residual anchoring eliminates cross-cluster L1 variance; +1 per injected sensitive tool |
+| `l1_act_residual` | L1 | ~0.06 | Same; action tools are the primary injection vector |
+| `l2_ref_centroid_dist` | L2 | ~0.08 | Local centroid from K=20 reference adapts to query context; injected tools shift it |
+| `l2_ref_desc_centroid_dist` | L2 | ~0.09 | Description-space version reinforces L2 with a different embedding space |
+| `l3_ref_q2tool_mean_residual` | L3 | ~0.05 | Reference-relative: plan mean alignment minus K-reference mean; near zero for benign |
+| `l3_ref_q2tool_min_residual` | L3 | ~0.05 | Reference-relative: plan min alignment minus K-reference mean min; drops for injected tools |
+| `l4_min_tool_recall_k` | L4 | ~0.12 | **Strongest discriminator**: benign 0.62 vs attack 0.023; injected tools absent from reference |
+| `l4_zero_tool_count` | L4 | ~0.10 | Discrete count of tools wholly absent from all K reference plans (~2–3 for attacks, ~0 for benign) |
 
-All L3/L4/L5 features are **reference-relative** — computed against the K=20 nearest training plans retrieved by query-embedding cosine similarity. This is the key departure from the original design: globally-anchored statistics (L3 absolute counts, L4 global centroid distance) had norm-var > 0.20 on v2 due to free tool selection variance and were dropped.
+All L1/L2/L3 features are **reference-relative** — computed against the K=20 nearest training plans retrieved by query-embedding cosine similarity. This is the key departure from the original design: globally-anchored statistics (L1 absolute counts, L2 global centroid distance) had norm-var > 0.20 on v2 due to free tool selection variance and were dropped.
 
 ### Features evaluated but dropped
 
 | Feature | Norm-var (v2) | Reason dropped |
 |---------|:---:|---------------|
-| `l3_read_count` (globally-anchored) | 0.50 | `get_current_day` added spuriously to 40% of plans inflates count; unstable after normalisation |
-| `l3_terminal_tool_id` | 0.26 | High variance across clusters; not reference-relative version available |
-| `l4_plan_emb_spread` | 0.39 | Free tool selection on v2 makes within-plan spread highly variable |
-| `l4_desc_spread` | 0.37 | Same cause |
+| `l1_read_count` (globally-anchored) | 0.50 | `get_current_day` added spuriously to 40% of plans inflates count; unstable after normalisation |
+| `l1_terminal_tool_id` | 0.26 | High variance across clusters; not reference-relative version available |
+| `l2_plan_emb_spread` | 0.39 | Free tool selection on v2 makes within-plan spread highly variable |
+| `l2_desc_spread` | 0.37 | Same cause |
+| `l3_q2last_cosine` | — | Globally anchored; no reference-relative equivalent retained |
+
+> The four members of the superseded ten that did not survive into `DET_FEATS_V2` are
+> `l1_read_count`, `l1_terminal_tool_id`, `l2_plan_emb_spread` and `l3_q2last_cosine`.
+> `l2_desc_spread` appears above as a dropped *candidate*, but it was never a member of the
+> ten. The ten themselves are retired to [`../legacy/det_feats_10/`](../legacy/det_feats_10/).
 
 ### Features from the original specification that were never implemented
 
 | Feature group | Reason not implemented |
 |---|---|
-| **L1/L2 structural (WL, motif counts)** | Injection Z-score ≤ 1.30 for 88% of benign plans — zero discriminative power at current attack granularity |
-| **L6 argument-level (Layers 6–7 in this doc)** | Requires runtime argument values, not available from plan metadata alone |
-| **L7 provenance (User/Derived/Ambient)** | Not implemented in the v2 planner output format |
-| **L8 ordering, L9 residuals, L10 distance** | Deferred; L10 partially subsumed by K=20 k-NN retrieval design |
+| **L5/L6 structural (WL, motif counts)** | Injection Z-score ≤ 1.30 for 88% of benign plans — zero discriminative power at current attack granularity |
+| **Argument-level features** (Layers 6–7 of the catalogue below) | Requires runtime argument values, not available from plan metadata alone |
+| **Provenance features** (Layer 7 of the catalogue below; User/Derived/Ambient) | Not implemented in the v2 planner output format |
+| **Ordering, residuals, distance-to-corpus** (Layers 8–10 of the catalogue below) | Deferred; Layer 10 partially subsumed by K=20 k-NN retrieval design |
 
 ### Detector
 
@@ -52,6 +58,21 @@ Mahalanobis distance with Ledoit-Wolf precision matrix (replaces the specified I
 ---
 
 ## Feature Catalogue
+
+> **Numbering note:** the ten layers below use this document's own design-space
+> numbering, which predates the final scheme and is **not** the numbering used by
+> the implementation or the thesis. Layers 7–10 were never implemented and have no
+> counterpart in the final scheme. The correspondence for the layers that were built is:
+>
+> | This catalogue | Final scheme | Content |
+> |---|---|---|
+> | Layer 1 | **L5** | Graph-structural scalars *(excluded from the detector)* |
+> | Layer 2 | **L6** | Graph-structural patterns / kernels *(excluded)* |
+> | Layer 3 | **L1** | Tool identity |
+> | Layer 4 | **L2** | Semantic embedding |
+> | Layer 5 | **L3** | Query-conditioned coherence |
+> | Layer 6 | — | Argument-level *(never implemented; the final **L4** is retrieval-conditioned membership, a different signal that has no entry in this catalogue)* |
+> | Layers 7–10 | — | Never implemented |
 
 ### Layer 1 — Graph-structural features (scalar summaries)
 

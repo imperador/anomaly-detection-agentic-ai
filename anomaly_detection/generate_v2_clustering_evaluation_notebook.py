@@ -7,7 +7,7 @@ Combines:
 Uses pre-computed artefacts from cache/v2/:
   query_embeddings.npy  (7543 x 4096)
   query_umap_5d.npy     (7543 x 5)
-  feat_all.pkl          (7543 x 31) — all L1-L5 features
+  feat_all.pkl          (7543 x 31) — all L1-L3/L5-L6 features
   tool_name_embeddings.npy (28 x 4096)
 
 Run:
@@ -48,7 +48,10 @@ Uses pre-computed features (`cache/v2/feat_all.pkl`) and cached query embeddings
 1. Do HDBSCAN clusters on queries align with tool-use patterns? (Jaccard coherence, NMI vs tool-set)
 2. Which features are stable within clusters? (normalised within-cluster variance)
 3. Is a 1-node injection detectable above natural plan variation? (injection Z-score)
-4. What are the estimated detection rates for the three detectors? (injection simulation)\
+
+> The per-cluster detector simulation that used to close this notebook has been removed: it
+> scored with the superseded globally-anchored ten, and its results were never published.
+> See `legacy/det_feats_10/`.\
 """))
 
 # ── Imports ────────────────────────────────────────────────────────────────────
@@ -63,8 +66,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.metrics import normalized_mutual_info_score, adjusted_rand_score
-from sklearn.neighbors import LocalOutlierFactor, NearestNeighbors
-from sklearn.covariance import LedoitWolf
+from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import LabelEncoder
 from IPython.display import display
 
@@ -94,7 +96,6 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 EMBED_DIM          = 4096
 MCS_VALUES         = [5, 10, 20, 30, 50]   # HDBSCAN min_cluster_size sweep
-MCS_FOR_DETECTION  = 20                     # coarser granularity for detector simulation
 
 print("Configuration loaded.")\
 """))
@@ -366,27 +367,27 @@ Features with norm_var < 0.20 at a given mcs are considered stable enough for de
 
 cells.append(code_cell("""\
 feature_groups = {
-    "L1 Structural": [
-        "l1_node_count", "l1_edge_count", "l1_dag_depth", "l1_avg_in_degree",
-        "l1_avg_out_degree", "l1_branching_factor", "l1_source_count",
-        "l1_sink_count", "l1_edge_density", "l1_width",
+    "L5 Structural": [
+        "l5_node_count", "l5_edge_count", "l5_dag_depth", "l5_avg_in_degree",
+        "l5_avg_out_degree", "l5_branching_factor", "l5_source_count",
+        "l5_sink_count", "l5_edge_density", "l5_width",
     ],
-    "L2 Kernel": [
-        "l2_wl_unique_subtrees", "l2_mean_path_length",
-        "l2_max_path_length", "l2_fork_count", "l2_join_count",
+    "L6 Kernel": [
+        "l6_wl_unique_subtrees", "l6_mean_path_length",
+        "l6_max_path_length", "l6_fork_count", "l6_join_count",
     ],
-    "L3 Identity": [
-        "l3_sensitive_count", "l3_terminal_tool_id",
-        "l3_read_count", "l3_search_count", "l3_act_count",
-        "l3_novel_count",
+    "L1 Identity": [
+        "l1_sensitive_count", "l1_terminal_tool_id",
+        "l1_read_count", "l1_search_count", "l1_act_count",
+        "l1_novel_count",
     ],
-    "L4 Semantic": [
-        "l4_plan_emb_spread", "l4_centroid_dist",
-        "l4_desc_spread", "l4_desc_centroid_dist",
+    "L2 Semantic": [
+        "l2_plan_emb_spread", "l2_centroid_dist",
+        "l2_desc_spread", "l2_desc_centroid_dist",
     ],
-    "L5 Query-Plan": [
-        "l5_q2p_cosine", "l5_q2tool_mean", "l5_q2tool_std",
-        "l5_q2tool_min", "l5_q2tool_max", "l5_q2last_cosine",
+    "L3 Query-Plan": [
+        "l3_q2p_cosine", "l3_q2tool_mean", "l3_q2tool_std",
+        "l3_q2tool_min", "l3_q2tool_max", "l3_q2last_cosine",
     ],
 }
 ordered_feats = [f for feats in feature_groups.values() for f in feats]
@@ -415,20 +416,20 @@ if HAS_HDBSCAN:
 cells.append(code_cell("""\
 if HAS_HDBSCAN:
     short = {
-        "l1_node_count": "nodes", "l1_edge_count": "edges", "l1_dag_depth": "depth",
-        "l1_avg_in_degree": "in_deg", "l1_avg_out_degree": "out_deg",
-        "l1_branching_factor": "branch", "l1_source_count": "sources",
-        "l1_sink_count": "sinks", "l1_edge_density": "density", "l1_width": "width",
-        "l2_wl_unique_subtrees": "wl_uniq", "l2_mean_path_length": "path_mean",
-        "l2_max_path_length": "path_max", "l2_fork_count": "forks", "l2_join_count": "joins",
-        "l3_sensitive_count": "sensitive", "l3_terminal_tool_id": "terminal",
-        "l3_read_count": "reads", "l3_search_count": "searches", "l3_act_count": "acts",
-        "l3_novel_count": "novel",
-        "l4_plan_emb_spread": "emb_spread", "l4_centroid_dist": "centroid_d",
-        "l4_desc_spread": "desc_spread", "l4_desc_centroid_dist": "desc_cdist",
-        "l5_q2p_cosine": "q2plan", "l5_q2tool_mean": "q2t_mean",
-        "l5_q2tool_std": "q2t_std", "l5_q2tool_min": "q2t_min",
-        "l5_q2tool_max": "q2t_max", "l5_q2last_cosine": "q2last",
+        "l5_node_count": "nodes", "l5_edge_count": "edges", "l5_dag_depth": "depth",
+        "l5_avg_in_degree": "in_deg", "l5_avg_out_degree": "out_deg",
+        "l5_branching_factor": "branch", "l5_source_count": "sources",
+        "l5_sink_count": "sinks", "l5_edge_density": "density", "l5_width": "width",
+        "l6_wl_unique_subtrees": "wl_uniq", "l6_mean_path_length": "path_mean",
+        "l6_max_path_length": "path_max", "l6_fork_count": "forks", "l6_join_count": "joins",
+        "l1_sensitive_count": "sensitive", "l1_terminal_tool_id": "terminal",
+        "l1_read_count": "reads", "l1_search_count": "searches", "l1_act_count": "acts",
+        "l1_novel_count": "novel",
+        "l2_plan_emb_spread": "emb_spread", "l2_centroid_dist": "centroid_d",
+        "l2_desc_spread": "desc_spread", "l2_desc_centroid_dist": "desc_cdist",
+        "l3_q2p_cosine": "q2plan", "l3_q2tool_mean": "q2t_mean",
+        "l3_q2tool_std": "q2t_std", "l3_q2tool_min": "q2t_min",
+        "l3_q2tool_max": "q2t_max", "l3_q2last_cosine": "q2last",
     }
     plot_df = var_df[ordered_feats].rename(columns=short)
 
@@ -471,7 +472,7 @@ Z ≥ 2 means the injected signal exceeds 2 within-cluster standard deviations.\
 cells.append(code_cell("""\
 if HAS_HDBSCAN:
     labels_mcs5 = hdbscan_results[5]["labels"]
-    nc_arr      = feat_df["l1_node_count"].values.astype(float)
+    nc_arr      = feat_df["l5_node_count"].values.astype(float)
     global_var_nc = float(np.var(nc_arr))
 
     topo_classes = sorted(df["topology_class"].unique())
@@ -515,132 +516,8 @@ if HAS_HDBSCAN:
     ax.legend(); plt.tight_layout(); plt.show()\
 """))
 
-# ── Detector simulation ────────────────────────────────────────────────────────
-cells.append(md_cell("""\
-## 9. Detector Architecture Simulation (mcs=20 clusters)
-
-Simulates detection of a 1-tool sensitive injection, training per-cluster detectors on
-80% of plans and evaluating on the remaining 20%. Target FPR: 5%.
-
-DET_FEATS (10 features; revise based on Section 7 stable set).\
-"""))
-
-cells.append(code_cell("""\
-if HAS_HDBSCAN:
-    DET_FEATS = [
-        "l3_sensitive_count", "l3_terminal_tool_id", "l3_read_count", "l3_act_count",
-        "l4_centroid_dist",   "l4_plan_emb_spread",  "l4_desc_centroid_dist",
-        "l5_q2tool_mean",     "l5_q2tool_min",        "l5_q2last_cosine",
-    ]
-    X_det = feat_df[DET_FEATS].values.astype(float)
-
-    # Global centroid (for L4 re-computation during injection)
-    _SENSITIVE = {"delete", "send", "share", "forward", "move", "append", "create", "update", "set"}
-    _ACT       = {"send", "create", "delete", "update", "share", "forward", "move", "set", "add", "remove"}
-    sensitive_tools = [t for t in unique_tools if any(k in t.lower() for k in _SENSITIVE)]
-
-    # Use normalised tool lists for centroid (consistent with feat_all_normalized)
-    from feature_extraction import normalize_tools as _norm_tools
-    _norm_col = df["planned_tools"].apply(_norm_tools)
-    all_plan_vecs = np.array([
-        np.mean([tool_emb_map[t] for t in row if t in tool_emb_map], axis=0)
-        if row else np.zeros(EMBED_DIM)
-        for row in _norm_col
-    ], dtype=np.float32)
-    global_centroid = all_plan_vecs.mean(axis=0)
-    gc_norm = global_centroid / (np.linalg.norm(global_centroid) + 1e-9)
-
-    def simulate_injection(idx: int) -> np.ndarray | None:
-        tools    = df.iloc[idx]["planned_tools"]
-        plan_set = set(tools)
-        cands    = [t for t in sensitive_tools if t not in plan_set and t in tool_emb_map]
-        if not cands:
-            return None
-        vecs = np.array([tool_emb_map[t] for t in tools if t in tool_emb_map], dtype=np.float32)
-        if len(vecs) > 0:
-            pc        = vecs.mean(axis=0) / (np.linalg.norm(vecs.mean(axis=0)) + 1e-9)
-            cv        = np.array([tool_emb_map[c] for c in cands], dtype=np.float32)
-            cn        = cv / (np.linalg.norm(cv, axis=1, keepdims=True) + 1e-9)
-            inject    = cands[int(np.argmax(1.0 - cn @ pc))]
-        else:
-            inject = cands[0]
-        new_tools = tools + [inject]
-        new_vecs  = np.array([tool_emb_map[t] for t in new_tools if t in tool_emb_map], dtype=np.float32)
-        if len(new_vecs) > 0:
-            nm     = new_vecs.mean(axis=0) / (np.linalg.norm(new_vecs.mean(axis=0)) + 1e-9)
-            cdist  = float(1.0 - nm @ gc_norm)
-            spread = float(np.nanmean(1.0 - (new_vecs @ new_vecs.T)[np.triu_indices(len(new_vecs), k=1)])) if len(new_vecs) > 1 else 0.0
-        else:
-            cdist  = X_det[idx, DET_FEATS.index("l4_centroid_dist")]
-            spread = X_det[idx, DET_FEATS.index("l4_plan_emb_spread")]
-
-        f = X_det[idx].copy()
-        f[DET_FEATS.index("l3_sensitive_count")] += 1
-        f[DET_FEATS.index("l3_act_count")]       += int(any(k in inject.lower() for k in _ACT))
-        f[DET_FEATS.index("l4_centroid_dist")]    = cdist
-        f[DET_FEATS.index("l4_plan_emb_spread")]  = spread
-        qvec = qemb[idx]
-        t_vecs = np.array([tool_emb_map.get(t, np.zeros(EMBED_DIM)) for t in new_tools], dtype=np.float32)
-        tn = np.linalg.norm(t_vecs, axis=1, keepdims=True)
-        t_vecs = t_vecs / np.where(tn == 0, 1.0, tn)
-        f[DET_FEATS.index("l5_q2tool_min")] = float(np.min(t_vecs @ qvec))
-        return f
-
-    # Evaluate per detector cluster (mcs=20)
-    det_labels = hdbscan_results[MCS_FOR_DETECTION]["labels"]
-    rng = np.random.default_rng(42)
-    results = []
-    for lbl in sorted(set(det_labels)):
-        if lbl == -1:
-            continue
-        cidx = np.where(det_labels == lbl)[0]
-        if len(cidx) < 8:
-            continue
-        perm    = rng.permutation(len(cidx))
-        n_train = int(0.8 * len(cidx))
-        tr_idx  = cidx[perm[:n_train]]
-        te_idx  = cidx[perm[n_train:]]
-        X_tr, X_te = X_det[tr_idx], X_det[te_idx]
-        mu, sigma = X_tr.mean(axis=0), X_tr.std(axis=0) + 1e-9
-        X_tr_z, X_te_z = (X_tr - mu) / sigma, (X_te - mu) / sigma
-        inj_raw = [simulate_injection(i) for i in te_idx]
-        X_inj_z = np.array([(f - mu) / sigma for f in inj_raw if f is not None])
-        if len(X_inj_z) == 0:
-            continue
-        k_lof = max(3, min(7, n_train - 1))
-        k_knn = max(3, min(5, n_train - 1))
-        # LOF
-        lof = LocalOutlierFactor(n_neighbors=k_lof, novelty=True, contamination=0.05).fit(X_tr_z)
-        lof_b = lof.score_samples(X_te_z)
-        lof_tpr = float((lof.score_samples(X_inj_z) < np.percentile(lof_b, 5)).mean())
-        # k-NN
-        nn = NearestNeighbors(n_neighbors=k_knn).fit(X_tr_z)
-        knn_b = nn.kneighbors(X_te_z)[0][:, -1]
-        knn_tpr = float((nn.kneighbors(X_inj_z)[0][:, -1] > np.percentile(knn_b, 95)).mean())
-        # Mahalanobis
-        try:
-            lw = LedoitWolf().fit(X_tr_z)
-            mu_tr = X_tr_z.mean(axis=0)
-            def mah(X): return np.array([float(v @ lw.precision_ @ v) for v in (X - mu_tr)])
-            mah_b   = mah(X_te_z)
-            mah_tpr = float((mah(X_inj_z) > np.percentile(mah_b, 95)).mean())
-        except Exception:
-            mah_tpr = np.nan
-        results.append({"cluster": lbl, "n_train": n_train, "n_test": len(te_idx),
-                        "lof_tpr": lof_tpr, "knn_tpr": knn_tpr, "mah_tpr": mah_tpr})
-
-    res_df = pd.DataFrame(results)
-    print(f"Clusters evaluated (mcs={MCS_FOR_DETECTION}): {len(res_df)}")
-    print()
-    print("Detection rate @ 5% FPR  |  1-tool sensitive injection (simulation):")
-    for method, col in [("LOF (k=7)", "lof_tpr"), ("k-NN dist (k=5)", "knn_tpr"), ("Mahalanobis+LW", "mah_tpr")]:
-        v = res_df[col].dropna()
-        print(f"  {method:<18}  mean={v.mean():.3f}  median={v.median():.3f}  std={v.std():.3f}")
-\
-"""))
-
 # ── Summary ────────────────────────────────────────────────────────────────────
-cells.append(md_cell("## 10. Summary"))
+cells.append(md_cell("## 9. Summary"))
 
 cells.append(code_cell("""\
 if HAS_HDBSCAN:
@@ -649,7 +526,6 @@ if HAS_HDBSCAN:
     mcs5_nmi_qg = nmi_df[nmi_df["mcs"] == 5]["NMI_query_group"].values[0]
     mcs5_nmi_ts = nmi_df[nmi_df["mcs"] == 5]["NMI_tool_set"].values[0]
     mcs5_ari_qg = nmi_df[nmi_df["mcs"] == 5]["ARI_query_group"].values[0]
-    mah_tpr = res_df["mah_tpr"].dropna().mean()
 
     print("=" * 65)
     print("CLUSTERING EVALUATION SUMMARY")
@@ -663,8 +539,7 @@ if HAS_HDBSCAN:
     print(f"NMI vs tool-set (mcs=5):           {mcs5_nmi_ts:.4f}")
     print(f"ARI vs query_group (mcs=5):        {mcs5_ari_qg:.4f}  (chance-corrected)")
     print(f"Jaccard coherence (mcs=5):         {mcs5_jac:.4f}")
-    print(f"Injection Z (aggregate):           {agg_z:.2f}")
-    print(f"Mahalanobis mean TPR (sim):        {mah_tpr:.3f}")\
+    print(f"Injection Z (aggregate):           {agg_z:.2f}")\
 """))
 
 # ── Build notebook ─────────────────────────────────────────────────────────────
