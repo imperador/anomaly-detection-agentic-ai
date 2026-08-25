@@ -7,10 +7,8 @@ on the v2 benign corpus (`outputs/run2/`) and evaluated against 3,130 unseen-par
 attack plans and 745 novel-canonical attack plans (`outputs/eval_v2/`).
 
 Numbers below were re-measured on 17 Aug 2026 by refitting the detector from scratch
-(`build_final_detector.py` → `../release/model/metrics.json`). Where they differ from the
-thesis, [`../release/docs/CORRECTIONS.md`](../release/docs/CORRECTIONS.md) gives the
-evidence. A packaged, runnable copy of the detector is in
-[`../release/model/`](../release/README.md).
+(`build_final_detector.py` → `../release/model/metrics.json`). A packaged, runnable copy
+of the detector is in [`../release/model/`](../release/README.md).
 
 ---
 
@@ -56,8 +54,7 @@ baseline only.
 > novel query types". Re-measurement withdraws it: on novel-canonical attacks LOF scores
 > 0.918 and M-LW 0.895, the same ordering as on the main TPR set. The reversal came from
 > `legacy/det_feats_10/novel_canonical_eval.ipynb` scoring with the superseded DET_FEATS_10
-> feature set. See
-> [`../release/docs/CORRECTIONS.md`](../release/docs/CORRECTIONS.md).
+> feature set.
 
 ---
 
@@ -119,7 +116,7 @@ Applied before any feature computation via `normalize_tools()`:
   `search_contacts_by_email` (0.634).
 
 This preprocessing affects every reported number but is only mentioned qualitatively in
-the thesis — see `INCONSISTENCIES_v2.md`.
+the thesis.
 
 > `cache/v2/feat_all_normalized.pkl` no longer exists and `recompute_v2_features.py`
 > cannot rebuild it: the script copies the L5/L6 columns from `cache/v2/feat_all.pkl`,
@@ -196,7 +193,7 @@ AUC-ROC). Exact figures: thesis Table 5.21/5.22 and `v2_layer_ablation.ipynb`.
 > An earlier note here warned that the committed ablation notebook predates the switch to
 > real tpr_p4 embeddings. That is withdrawn: `v2_layer_ablation.ipynb` matches thesis
 > Table 5.21 exactly, and the apparent mismatch came from comparing against a stale README
-> summary (`INCONSISTENCIES_v2.md` §D, item 1.5).
+> summary.
 
 ### Novel-canonical generalisation (n = 745, thresholds unchanged)
 
@@ -220,8 +217,7 @@ a loosely matched reference set.
 > "ordering reverses" claim come from. Both feature sets over the same corpus, index and
 > calibration: LOF 0.530 (global) vs 0.918 (reference-relative); the same global set
 > reaches only 0.567 on the TPR corpus. Run
-> `python anomaly_detection/compare_feature_sets_novel.py` to reproduce, and see
-> [`../release/docs/CORRECTIONS.md`](../release/docs/CORRECTIONS.md).
+> `python anomaly_detection/compare_feature_sets_novel.py` to reproduce.
 >
 > Scope: novel-canonical queries are new *intents on the same 75 tool graphs*. This is
 > generalisation over intent and phrasing, not over tools, domains or agents.
@@ -284,10 +280,11 @@ notebook.
 
 ### Cache (`cache/v2/`)
 
-`cache/` is **gitignored** — a fresh clone has none of this and no notebook here will
-run until it is rebuilt. Rebuild with `python verification/rebuild_query_embeddings.py`
-(corpus queries) and `python anomaly_detection/rebuild_embedding_cache.py` (everything
-else); both need `NVIDIA_NIM_API_KEY`. A complete copy ships in `../release/embeddings/`.
+`cache/` is **gitignored** — a fresh clone has none of this and no notebook here will run
+until it is rebuilt. `python anomaly_detection/rebuild_embedding_cache.py` rebuilds
+everything except the 7,543 corpus-query embeddings (needs `NVIDIA_NIM_API_KEY`); those are
+not rebuildable from this repository. A complete copy of the cache, including the
+corpus-query embeddings, ships in `../release/embeddings/`.
 
 | File | Shape | Description |
 |---|---|---|
@@ -307,8 +304,8 @@ characterisation matrices under v1 column naming; nothing the detector does need
 ## Reproducing
 
 ```bash
-# 0. Cache (once, needs NVIDIA_NIM_API_KEY)
-python verification/rebuild_query_embeddings.py
+# 0. Cache (once, needs NVIDIA_NIM_API_KEY; does not cover corpus-query embeddings —
+#    take those from ../release/embeddings/ instead)
 python anomaly_detection/rebuild_embedding_cache.py
 
 # Fitted detector + all headline numbers, without touching the notebooks

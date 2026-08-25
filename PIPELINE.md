@@ -7,8 +7,7 @@ repository; it corresponds to thesis Chapter 4 (dataset generation) and §5.4
 17 Aug 2026.
 
 A packaged copy of every dataset, the embedding caches and the fitted detector lives in
-[`release/`](release/README.md); claims in this file that turned out to be wrong are
-listed with their evidence in [`release/docs/CORRECTIONS.md`](release/docs/CORRECTIONS.md).
+[`release/`](release/README.md).
 
 ---
 
@@ -290,8 +289,7 @@ destruction 77.6%, poisoning 71.5%.
 > 0.918 (reference-relative); the same global set scores only 0.567 on the TPR corpus.
 > Retrieval quality does degrade on novel intents as the thesis says — mean retrieval
 > distance 0.641 → 0.699 — but the reference-relative features tolerate it, because L4 asks
-> only whether a plan's tools appear in any retrieved benign plan. Details and reproduction
-> commands: `release/docs/CORRECTIONS.md`.
+> only whether a plan's tools appear in any retrieved benign plan.
 
 Full tables, ablations, and the FPR sweep: `anomaly_detection/README.md`, thesis §5.6, and
 the re-measured `release/model/metrics.json`.
@@ -344,12 +342,11 @@ Kept so that older numbers found in notebooks or drafts can be placed:
    corpus, which was wrong; the correct characterisation and the id-collision trap behind
    the error are recorded in `legacy/ood/README.md`.
 4. **Embedding cache.** `anomaly_detection/cache/` is gitignored, so a fresh clone has
-   no embeddings and **cannot** run the detection or clustering notebooks until they are
-   rebuilt (`verification/rebuild_query_embeddings.py` for the 7,543 training queries,
-   `anomaly_detection/rebuild_embedding_cache.py` for tools and evaluation queries).
-   Both need `NVIDIA_NIM_API_KEY`. A rebuilt cache reproduces the original vectors to
-   cosine 0.99997, so results are stable across rebuilds. The complete cache is copied
-   into `release/embeddings/`.
+   no embeddings and **cannot** run the detection or clustering notebooks until
+   `anomaly_detection/rebuild_embedding_cache.py` is rerun (tools and evaluation queries
+   only — needs `NVIDIA_NIM_API_KEY`; reproduces the original vectors to cosine 0.99997).
+   The 7,543 training-query embeddings are not rebuildable from this repository; the
+   complete cache, including those, is copied into `release/embeddings/`.
 5. **`feat_all.pkl` / `feat_all_normalized.pkl`.** These 31-column matrices are legacy
    characterisation artefacts using the *v1* feature naming (`l1_node_count`,
    `l5_q2p_cosine`), not the current `feature_extraction.py` naming

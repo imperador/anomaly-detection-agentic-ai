@@ -13,11 +13,11 @@ THIS IS A ONE-OFF AUDIT ARTEFACT — the only sanctioned use of DET_FEATS_10.
 
 The ten are retired to ``legacy/det_feats_10/`` and must not be used anywhere else
 in this repository. They are reproduced below, deliberately and in isolation, solely
-as the evidence behind ``release/docs/CORRECTIONS.md`` §1; ``release/verify_release.py``
+as the evidence behind ``legacy/det_feats_10/README.md``; ``release/verify_release.py``
 asserts the 0.530 and 0.567 values this script emits.
 
 Do not import DET_FEATS_10 from here, and do not compare its output with any
-reference-relative result outside the one table in CORRECTIONS.md — the two sets are
+reference-relative result outside the one table in that README — the two sets are
 calibrated separately and anchored differently. Mixing the lineages is the original bug.
 -------------------------------------------------------------------------------
 """

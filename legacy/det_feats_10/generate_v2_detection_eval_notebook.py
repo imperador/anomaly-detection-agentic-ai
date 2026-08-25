@@ -25,7 +25,7 @@ Then execute:
 # novel-canonical result published as thesis Tables 5.26/5.27.
 #
 # The "Run:" paths in the docstring above are pre-move and no longer valid.
-# Context: legacy/det_feats_10/README.md, release/docs/CORRECTIONS.md §1.
+# Context: legacy/det_feats_10/README.md.
 # ============================================================================
 
 import json, string, random

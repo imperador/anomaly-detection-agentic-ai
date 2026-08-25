@@ -125,8 +125,7 @@ M-LW 0.711 there. Those numbers come from `legacy/det_feats_10/novel_canonical_e
 which scores with the superseded globally-anchored 10-feature set, not with this
 detector — it is retired there for exactly that reason. Running both
 feature sets over the same corpus, index and calibration gives LOF 0.530 (global) vs 0.918
-(reference-relative) — the entire gap is the feature set. See
-[`CORRECTIONS.md`](CORRECTIONS.md).
+(reference-relative) — the entire gap is the feature set.
 
 ## Deployment framing
 

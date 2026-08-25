@@ -4,23 +4,24 @@ Self-contained package of every dataset behind the thesis and the detector that 
 fitted on them. Nothing here imports from the repository; copy the directory anywhere and
 it still works.
 
-Built 17 Aug 2026. Contents and checksums: [`MANIFEST.json`](MANIFEST.json) (41 files,
-232 MB — datasets 87 MB, embeddings 143 MB, model 1.4 MB), regenerate with
+Built 25 Aug 2026. Contents and checksums: [`MANIFEST.json`](MANIFEST.json) (36 files,
+219 MB — datasets 79 MB, embeddings 138 MB, model 1.4 MB), regenerate with
 `python release/build_manifest.py`.
 
 Verify it — checksums, dataset counts, and every number quoted in these docs:
 
 ```bash
-python release/verify_release.py     # 87 checks
+python release/verify_release.py     # 86 checks
 ```
 
 > The `.npy` embedding matrices under `embeddings/` are **not** in git —
 > `query_embeddings.npy` alone is 118 MB, over GitHub's per-file limit. A fresh clone
-> therefore fails the manifest and embedding checks until they are rebuilt with
-> `verification/rebuild_query_embeddings.py` and
-> `anomaly_detection/rebuild_embedding_cache.py` (both need `NVIDIA_NIM_API_KEY`; a rebuild
-> reproduces the originals to cosine 0.99997). Everything else, including the fitted
-> detector, is tracked.
+> therefore fails the manifest and embedding checks until they are restored from this
+> release. `anomaly_detection/rebuild_embedding_cache.py` can rebuild the tool and
+> evaluation query embeddings (needs `NVIDIA_NIM_API_KEY`; reproduces the originals to
+> cosine 0.99997), but not the 7,543 corpus-query embeddings — those are only available
+> from a packaged copy of this directory. Everything else, including the fitted detector,
+> is tracked.
 
 ```
 release/
@@ -89,8 +90,8 @@ footprint.
 
 **This release corrects a claim** carried by the thesis and the repository docs: the
 reported novel-canonical collapse (LOF 0.548) belongs to a superseded feature set, not to
-the deployed detector. It is evidenced in [`docs/CORRECTIONS.md`](docs/CORRECTIONS.md);
-read that before citing any generalisation figure.
+the deployed detector — see `legacy/det_feats_10/README.md` for the evidence. Read that
+before citing any generalisation figure.
 
 > A third evaluation corpus (`ood/`, 294 base + 1,470 attack plans) was measured during
 > this work but is cited nowhere in the thesis. It has been retired to `legacy/ood/` in the
@@ -101,7 +102,7 @@ read that before citing any generalisation figure.
 | Artefact | Command | Needs API key |
 |---|---|---|
 | Embeddings for tools + evaluation queries | `python anomaly_detection/rebuild_embedding_cache.py` | yes (`NVIDIA_NIM_API_KEY`) |
-| Embeddings for the 7,543 corpus queries | `python verification/rebuild_query_embeddings.py` | yes |
+| Embeddings for the 7,543 corpus queries | not rebuildable from this repository — restore from a packaged copy of this directory | — |
 | Detector + metrics | `python anomaly_detection/build_final_detector.py` | no |
 | Benign hold-out FPR | `python anomaly_detection/eval_benign_holdouts.py` | no |
 | Feature-set comparison | `python anomaly_detection/compare_feature_sets_novel.py` | no |

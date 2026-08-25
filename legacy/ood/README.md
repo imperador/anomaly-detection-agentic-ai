@@ -39,9 +39,9 @@ than recall — a drift from 4.9% to 5.4% is arguably noise, whereas 9.9% is not
 
 ## Why it was retired rather than reported
 
-`REPORT_FIX_NOVEL_CANONICAL.md` Part 4 recommended adding it to §5.6.8 as a second
-replication. That recommendation was **declined** on 17 Aug 2026: the thesis stands on
-novel-canonical alone. Part 4 is marked declined there so it stops resurfacing.
+An earlier internal review recommended adding it to §5.6.8 as a second replication. That
+recommendation was **declined** on 17 Aug 2026: the thesis stands on novel-canonical
+alone.
 
 One caveat that argued against it: the corpora are not statistically independent. All three
 sample the same 2,539-subgraph attack pool under one seed, and 378 of the OOD set's 614
@@ -60,7 +60,6 @@ with the training corpus; median text similarity for a colliding key is 0.127, a
 for the tpr set where the intent genuinely is shared. Novel-canonical avoided the trap by
 namespacing its ids `qnc0`/`qnc1` and `pnc0`/`pnc1`.
 
-Full account: `release/docs/CORRECTIONS.md` §2 and `INCONSISTENCIES_v2.md` §12.
 Always join across output directories on `query_text` or `base_record_id`, never on
 `(subgraph_id, canonical_query_id)`.
 

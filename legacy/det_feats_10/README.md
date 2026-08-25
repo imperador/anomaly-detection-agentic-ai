@@ -53,9 +53,6 @@ the cause:
 | novel-canonical | 0.530 | 0.918 |
 | OOD | 0.588 | 0.916 |
 
-Full account: `release/docs/CORRECTIONS.md` §1, `INCONSISTENCIES_v2.md` §11, and the edit
-guide in `REPORT_FIX_NOVEL_CANONICAL.md`.
-
 ## Contents
 
 | File | State |

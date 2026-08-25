@@ -70,7 +70,7 @@ and inflated by spurious `get_current_day` calls), `l1_terminal_tool_id` (unstab
 > The globally-anchored ten it replaces is retired — see `legacy/det_feats_10/`. Its numbers
 > are **not** comparable with anything below: they are calibrated differently and anchored to
 > a corpus-wide centroid rather than to the K=20 retrieved plans. Mixing the two lineages in
-> one table is what produced the wrong novel-canonical result (`release/docs/CORRECTIONS.md` §1).\
+> one table is what produced the wrong novel-canonical result (see `legacy/det_feats_10/README.md`).\
 """))
 
 # ── Imports ────────────────────────────────────────────────────────────────────

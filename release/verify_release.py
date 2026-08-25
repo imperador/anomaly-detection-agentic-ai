@@ -153,7 +153,7 @@ for name, tpr in (("atomic", 0.751), ("two_chain", 0.880), ("three_chain", 0.967
     close(f"TPR family {name}", fam[name]["tpr"], tpr, tol=0.001)
 
 # --- 8. feature-set comparison ----------------------------------------------
-print("8. Feature-set comparison (docs/CORRECTIONS.md §1)")
+print("8. Feature-set comparison (legacy/det_feats_10/README.md)")
 comp = json.loads((RELEASE / "model" / "feature_set_comparison.json").read_text(encoding="utf-8"))
 close("DET_FEATS_10 on novel-canonical", comp["det_feats_10"]["corpora"]["novel_canonical"]["lof"]["tpr"], 0.530, tol=0.001)
 close("DET_FEATS_10 on tpr_p4", comp["det_feats_10"]["corpora"]["tpr"]["lof"]["tpr"], 0.567, tol=0.001)
