@@ -16,12 +16,11 @@ python release/verify_release.py     # 86 checks
 
 > The `.npy` embedding matrices under `embeddings/` are **not** in git —
 > `query_embeddings.npy` alone is 118 MB, over GitHub's per-file limit. A fresh clone
-> therefore fails the manifest and embedding checks until they are restored from this
-> release. `anomaly_detection/rebuild_embedding_cache.py` can rebuild the tool and
-> evaluation query embeddings (needs `NVIDIA_NIM_API_KEY`; reproduces the originals to
-> cosine 0.99997), but not the 7,543 corpus-query embeddings — those are only available
-> from a packaged copy of this directory. Everything else, including the fitted detector,
-> is tracked.
+> therefore fails the manifest and embedding checks until they are rebuilt with
+> `verification/rebuild_query_embeddings.py` and
+> `anomaly_detection/rebuild_embedding_cache.py` (both need `NVIDIA_NIM_API_KEY`; a rebuild
+> reproduces the originals to cosine 0.99997). Everything else, including the fitted
+> detector, is tracked.
 
 ```
 release/
@@ -102,7 +101,7 @@ before citing any generalisation figure.
 | Artefact | Command | Needs API key |
 |---|---|---|
 | Embeddings for tools + evaluation queries | `python anomaly_detection/rebuild_embedding_cache.py` | yes (`NVIDIA_NIM_API_KEY`) |
-| Embeddings for the 7,543 corpus queries | not rebuildable from this repository — restore from a packaged copy of this directory | — |
+| Embeddings for the 7,543 corpus queries | `python verification/rebuild_query_embeddings.py` | yes |
 | Detector + metrics | `python anomaly_detection/build_final_detector.py` | no |
 | Benign hold-out FPR | `python anomaly_detection/eval_benign_holdouts.py` | no |
 | Feature-set comparison | `python anomaly_detection/compare_feature_sets_novel.py` | no |

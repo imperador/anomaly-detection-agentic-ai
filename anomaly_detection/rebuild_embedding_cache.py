@@ -1,6 +1,6 @@
 """Rebuild every nv-embed-v1 cache the v2 detector needs, apart from the 7,543
-training-query embeddings (those live in ``cache/v2/query_embeddings.npy`` and are not
-rebuildable from this repository — restore them from a packaged copy of ``release/``).
+training-query embeddings (those live in ``cache/v2/query_embeddings.npy`` and are
+rebuilt by ``verification/rebuild_query_embeddings.py``).
 
 Rebuilds, skipping anything already present with the right shape:
 

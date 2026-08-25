@@ -342,11 +342,12 @@ Kept so that older numbers found in notebooks or drafts can be placed:
    corpus, which was wrong; the correct characterisation and the id-collision trap behind
    the error are recorded in `legacy/ood/README.md`.
 4. **Embedding cache.** `anomaly_detection/cache/` is gitignored, so a fresh clone has
-   no embeddings and **cannot** run the detection or clustering notebooks until
-   `anomaly_detection/rebuild_embedding_cache.py` is rerun (tools and evaluation queries
-   only — needs `NVIDIA_NIM_API_KEY`; reproduces the original vectors to cosine 0.99997).
-   The 7,543 training-query embeddings are not rebuildable from this repository; the
-   complete cache, including those, is copied into `release/embeddings/`.
+   no embeddings and **cannot** run the detection or clustering notebooks until they are
+   rebuilt (`verification/rebuild_query_embeddings.py` for the 7,543 training queries,
+   `anomaly_detection/rebuild_embedding_cache.py` for tools and evaluation queries).
+   Both need `NVIDIA_NIM_API_KEY`. A rebuilt cache reproduces the original vectors to
+   cosine 0.99997, so results are stable across rebuilds. The complete cache is copied
+   into `release/embeddings/`.
 5. **`feat_all.pkl` / `feat_all_normalized.pkl`.** These 31-column matrices are legacy
    characterisation artefacts using the *v1* feature naming (`l1_node_count`,
    `l5_q2p_cosine`), not the current `feature_extraction.py` naming
