@@ -24,9 +24,9 @@ cost of a benign flag rate that rises from 4.6% to 5.4%.
 | §3.3.1 Plan, Detect and Act architecture, planner | `src/agentdojo/agent_pipeline/dag_planner.py` (single-call IPIGuard-style DAG planner), `dag_validation.py`, `few_shot_examples.py` |
 | §3.6 Feature engineering (L1–L6, DET_FEATS_V2) | `anomaly_detection/feature_extraction.py` |
 | §4.1.1 Benign corpus pipeline (subgraph sampling → back-generation → planning) | `benign_query_generation/` (`tool_graph/`, `query_generation/`, `plan_generation/`) |
-| §4.1.1 Attack generation (MITRE ATLAS subgraph grafts) | `attack_graph_generation/`, `scripts/generate_eval_v2_attacks.py` |
-| §4.1.1 Manual TPA validation (3 hand-crafted attacks) | `experiments/tool_poisoning/` |
-| §4.1.2 Pilot study & corpus sizing | `benign_query_generation/pilot_v2/`, results in `outputs/pilot_v2/` |
+| §4.1.2 Attack generation (MITRE ATLAS subgraph grafts) | `attack_graph_generation/`, `scripts/generate_eval_v2_attacks.py` |
+| §App E Manual TPA validation (3 hand-crafted attacks) | `experiments/tool_poisoning/` |
+| §4.1.3 Pilot study & corpus sizing | `benign_query_generation/pilot_v2/`, results in `outputs/pilot_v2/` |
 | §4.2 Conditional query clustering (Hopkins, UMAP, HDBSCAN, ARI/NMI) | `anomaly_detection/v2_corpus_validation.ipynb`, `v2_cluster_structure.ipynb`, `v2_clustering_evaluation.ipynb` |
 | §4.3 Feature analysis & L5/L6 exclusion | `anomaly_detection/v2_feature_stability.ipynb`, `v2_metrics_extended.ipynb`, `compute_table_5_13.py` |
 | §5 Detection results, ablations, novel-canonical generalisation | `anomaly_detection/v2_detection_eval_refrel.ipynb`, `v2attacks_detection_eval.ipynb`, `v2_layer_ablation.ipynb`, `build_final_detector.py` |
