@@ -1,4 +1,4 @@
-# Plan-Level Anomaly Detection for Tool-Poisoning Attacks
+# Intent-Conditioned Anomaly Detection Against Tool Poisoning Attacks in Agentic AI
 
 This repository is a research fork of [AgentDojo](https://github.com/ethz-spylab/agentdojo)
 extended with everything needed to reproduce the work: a tool-dependency-graph query
